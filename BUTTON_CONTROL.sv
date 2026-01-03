@@ -17,7 +17,7 @@ begin
 	case(presentState)
 	
 		Idle:
-				nextState <= waiting;
+			nextState <= waiting;
 		
 		write:
 			nextState <= waiting;
@@ -42,5 +42,6 @@ end
 
 	assign r_en = (presentState == read);
 	assign w_en = (presentState == write);
+
 
 endmodule
