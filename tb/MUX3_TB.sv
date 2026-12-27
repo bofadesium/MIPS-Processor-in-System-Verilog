@@ -11,12 +11,13 @@ module MUX3_TB;
 	begin
 		for(int i = 0; i < 300; i++)
 		begin
-			d0 = $urandom; d1 = $urandom; d2 = $urandom; select = i % 3;
+			d0 = $urandom; d1 = $urandom; d2 = $urandom; select = i % 4;
 			#1;
-			case(i % 3)
+			case(i % 4)
 				0: `CHECK(y, d0, "select 0")
 				1: `CHECK(y, d1, "select 1")
 				2: `CHECK(y, d2, "select 2")
+				3: `CHECK(y, d2, "select 3 acts like 2")
 			endcase
 		end
 		`FINISH

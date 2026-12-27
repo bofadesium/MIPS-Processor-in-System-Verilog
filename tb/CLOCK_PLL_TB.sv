@@ -1,6 +1,6 @@
 `timescale 1ns/1ps
-// With -DSIMULATION this only tests the stand-in. tools/run_tests.py also runs
-// it with the PLL from Quartus, if Quartus is installed.
+// This only tests the stand-in for simulation. tools/measure_clock.py checks the
+// real PLL's period in Quartus.
 module CLOCK_PLL_TB;
 	`include "tb/check.svh"
 

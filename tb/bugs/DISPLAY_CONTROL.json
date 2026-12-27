@@ -1,0 +1,58 @@
+[
+ {
+  "number": 1,
+  "name": "swapped upper/lower value nibble selection",
+  "old": "\tassign number = load_mode ? switches : (show_upper ? value[31:16] : value[15:0]);\n",
+  "new": "\tassign number = load_mode ? switches : (show_upper ? value[15:0] : value[31:16]);\n",
+  "result": "caught"
+ },
+ {
+  "number": 2,
+  "name": "loop digit enable uses AND instead of OR",
+  "old": "\t\tfor(int i = 0; i < 4; i++)\n\t\t\tdigit[i] <= (load_mode || valid) ? {1'b0, number[4*i +: 4]} : DASH;\n",
+  "new": "\t\tfor(int i = 0; i < 4; i++)\n\t\t\tdigit[i] <= (load_mode && valid) ? {1'b0, number[4*i +: 4]} : DASH;\n",
+  "result": "caught"
+ },
+ {
+  "number": 3,
+  "name": "high address digit uses low nibble",
+  "old": "\t\t\tdigit[7] <= {1'b0, load_address[7:4]};\n",
+  "new": "\t\t\tdigit[7] <= {1'b0, load_address[3:0]};\n",
+  "result": "caught"
+ },
+ {
+  "number": 4,
+  "name": "I/D select letters swapped",
+  "old": "\t\t\tdigit[5] <= select_data ? LETTER_D : LETTER_I;\n",
+  "new": "\t\t\tdigit[5] <= select_data ? LETTER_I : LETTER_D;\n",
+  "result": "caught"
+ },
+ {
+  "number": 5,
+  "name": "register clock edge changed to negedge",
+  "old": "\talways_ff @(posedge clock)\n",
+  "new": "\talways_ff @(negedge clock)\n",
+  "result": "caught"
+ },
+ {
+  "number": 6,
+  "name": "load/run branch condition inverted",
+  "old": "\t\tif(load_mode)\n",
+  "new": "\t\tif(!load_mode)\n",
+  "result": "caught"
+ },
+ {
+  "number": 7,
+  "name": "run mode index digits nibbles swapped",
+  "old": "\t\t\tdigit[7] <= valid ? {1'b0, index[7:4]} : DASH;\n\t\t\tdigit[6] <= valid ? {1'b0, index[3:0]} : DASH;\n",
+  "new": "\t\t\tdigit[7] <= valid ? {1'b0, index[3:0]} : DASH;\n\t\t\tdigit[6] <= valid ? {1'b0, index[7:4]} : DASH;\n",
+  "result": "caught"
+ },
+ {
+  "number": 8,
+  "name": "invalid digit default changed from DASH to BLANK",
+  "old": "\t\t\tdigit[i] <= (load_mode || valid) ? {1'b0, number[4*i +: 4]} : DASH;\n",
+  "new": "\t\t\tdigit[i] <= (load_mode || valid) ? {1'b0, number[4*i +: 4]} : BLANK;\n",
+  "result": "caught"
+ }
+]

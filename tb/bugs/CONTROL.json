@@ -1,0 +1,58 @@
+[
+ {
+  "number": 1,
+  "name": "BEQ and BNE branch controls swapped",
+  "old": "\t\t\t\tBEQ:  begin BranchEq = 1'b1; ALUControl = ALU_SUB; end\n\t\t\t\tBNE:  begin BranchNe = 1'b1; ALUControl = ALU_SUB; end\n",
+  "new": "\t\t\t\tBEQ:  begin BranchNe = 1'b1; ALUControl = ALU_SUB; end\n\t\t\t\tBNE:  begin BranchEq = 1'b1; ALUControl = ALU_SUB; end\n",
+  "result": "caught"
+ },
+ {
+  "number": 2,
+  "name": "LW does not write memory data to register",
+  "old": "\t\t\t\tLW:   begin RegWrite = 1'b1; ALUSrc = 1'b1; MemtoReg = 1'b1; end\n",
+  "new": "\t\t\t\tLW:   begin RegWrite = 1'b1; ALUSrc = 1'b1; MemtoReg = 1'b0; end\n",
+  "result": "caught"
+ },
+ {
+  "number": 3,
+  "name": "ADDI uses register operand instead of immediate",
+  "old": "\t\t\t\tADDI: begin RegWrite = 1'b1; ALUSrc = 1'b1; end\n",
+  "new": "\t\t\t\tADDI: begin RegWrite = 1'b1; ALUSrc = 1'b0; end\n",
+  "result": "caught"
+ },
+ {
+  "number": 4,
+  "name": "SW incorrectly enables register write",
+  "old": "\t\t\t\tSW:   begin MemWrite = 1'b1; ALUSrc = 1'b1; end\n",
+  "new": "\t\t\t\tSW:   begin RegWrite = 1'b1; MemWrite = 1'b1; ALUSrc = 1'b1; end\n",
+  "result": "caught"
+ },
+ {
+  "number": 5,
+  "name": "R-type ADD does not write destination register",
+  "old": "\t\t\t\t\t\tF_ADD: begin RegWrite = 1'b1; ALUControl = ALU_ADD; end\n",
+  "new": "\t\t\t\t\t\tF_ADD: begin RegWrite = 1'b0; ALUControl = ALU_ADD; end\n",
+  "result": "caught"
+ },
+ {
+  "number": 6,
+  "name": "ALU_SUB encoded same as ALU_ADD",
+  "old": "\tlocalparam logic [2:0] ALU_ADD = 3'b010, ALU_SUB = 3'b110, ALU_SLT = 3'b111;\n",
+  "new": "\tlocalparam logic [2:0] ALU_ADD = 3'b010, ALU_SUB = 3'b010, ALU_SLT = 3'b111;\n",
+  "result": "caught"
+ },
+ {
+  "number": 7,
+  "name": "R-type writes to rt instead of rd",
+  "old": "\t\t\t\t\tRegDst = 1'b1;\n",
+  "new": "\t\t\t\t\tRegDst = 1'b0;\n",
+  "result": "caught"
+ },
+ {
+  "number": 8,
+  "name": "Invalid instructions default to enabled branch equal",
+  "old": "\t\tBranchEq   = 1'b0;\n\t\tBranchNe   = 1'b0;\n",
+  "new": "\t\tBranchEq   = 1'b1;\n\t\tBranchNe   = 1'b0;\n",
+  "result": "caught"
+ }
+]

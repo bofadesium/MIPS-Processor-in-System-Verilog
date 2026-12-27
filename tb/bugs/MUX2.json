@@ -1,0 +1,53 @@
+[
+ {
+  "number": 2,
+  "name": "input bus one bit too wide",
+  "old": "\tinput  logic [WIDTH-1:0] d0, d1,\n",
+  "new": "\tinput  logic [WIDTH:0] d0, d1,\n",
+  "result": "missed",
+  "harmless": "the output port is only WIDTH bits, so the extra MSB is truncated and the driven WIDTH LSBs are unaffected."
+ },
+ {
+  "number": 3,
+  "name": "output bus one bit too narrow",
+  "old": "\toutput logic [WIDTH-1:0] y\n",
+  "new": "\toutput logic [WIDTH-2:0] y\n",
+  "result": "caught"
+ },
+ {
+  "number": 4,
+  "name": "mux operands swapped",
+  "old": "\tassign y = select ? d1 : d0;\n",
+  "new": "\tassign y = select ? d0 : d1;\n",
+  "result": "caught"
+ },
+ {
+  "number": 5,
+  "name": "select polarity inverted",
+  "old": "\tassign y = select ? d1 : d0;\n",
+  "new": "\tassign y = ~select ? d1 : d0;\n",
+  "result": "caught"
+ },
+ {
+  "number": 6,
+  "name": "select ignored, always d1",
+  "old": "\tassign y = select ? d1 : d0;\n",
+  "new": "\tassign y = d1;\n",
+  "result": "caught"
+ },
+ {
+  "number": 7,
+  "name": "select defaults to asserted",
+  "old": "\tinput  logic             select,\n",
+  "new": "\tinput  logic             select = 1'b1,\n",
+  "result": "missed",
+  "harmless": "select is always explicitly connected/driven in the testbench, so the default value has no observable effect."
+ },
+ {
+  "number": 8,
+  "name": "conditional uses equality to zero",
+  "old": "\tassign y = select ? d1 : d0;\n",
+  "new": "\tassign y = (select == 1'b0) ? d1 : d0;\n",
+  "result": "caught"
+ }
+]

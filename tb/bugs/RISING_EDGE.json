@@ -1,0 +1,58 @@
+[
+ {
+  "number": 1,
+  "name": "wrong initial value of previous makes a high power-up signal look like a rising edge",
+  "old": "\tlogic previous = 1'b1; // a button that is down at power-up is not a press\n",
+  "new": "\tlogic previous = 1'b0; // a button that is down at power-up is not a press\n",
+  "result": "caught"
+ },
+ {
+  "number": 2,
+  "name": "rise_edge uses previous instead of !previous, so it reports a steady high level rather than an edge",
+  "old": "\t\trise_edge <= signal && !previous;\n",
+  "new": "\t\trise_edge <= signal && previous;\n",
+  "result": "caught"
+ },
+ {
+  "number": 3,
+  "name": "samples on the negative clock edge instead of the positive edge",
+  "old": "\talways_ff @(posedge clock)\n",
+  "new": "\talways_ff @(negedge clock)\n",
+  "result": "caught"
+ },
+ {
+  "number": 4,
+  "name": "detects a falling edge (!signal && previous) while still being called rise_edge",
+  "old": "\t\trise_edge <= signal && !previous;\n",
+  "new": "\t\trise_edge <= !signal && previous;\n",
+  "result": "caught"
+ },
+ {
+  "number": 5,
+  "name": "uses a blocking assignment for previous, so rise_edge sees the just-updated previous and is forced to 0",
+  "old": "\t\tprevious  <= signal;\n",
+  "new": "\t\tprevious = signal;\n",
+  "result": "caught"
+ },
+ {
+  "number": 6,
+  "name": "inverts the stored previous value, turning edge detection into a steady-high level check",
+  "old": "\t\tprevious  <= signal;\n",
+  "new": "\t\tprevious  <= !signal;\n",
+  "result": "caught"
+ },
+ {
+  "number": 7,
+  "name": "rise_edge asserts when both signal and previous are low instead of on the rising edge",
+  "old": "\t\trise_edge <= signal && !previous;\n",
+  "new": "\t\trise_edge <= !signal && !previous;\n",
+  "result": "caught"
+ },
+ {
+  "number": 8,
+  "name": "rise_edge asserts whenever signal is high or previous is low, producing false positives",
+  "old": "\t\trise_edge <= signal && !previous;\n",
+  "new": "\t\trise_edge <= signal || !previous;\n",
+  "result": "caught"
+ }
+]

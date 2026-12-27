@@ -1,0 +1,60 @@
+[
+ {
+  "number": 1,
+  "name": "wrong clock edge (negedge instead of posedge)",
+  "old": "\talways_ff @(posedge clock)\n",
+  "new": "\talways_ff @(negedge clock)\n",
+  "result": "caught"
+ },
+ {
+  "number": 2,
+  "name": "reset polarity inverted (active low treated as active high)",
+  "old": "\t\tif(reset)\n",
+  "new": "\t\tif(!reset)\n",
+  "result": "caught"
+ },
+ {
+  "number": 3,
+  "name": "wrong reset value (1 instead of 0)",
+  "old": "\t\t\tpc <= 32'd0;\n",
+  "new": "\t\t\tpc <= 32'd1;\n",
+  "result": "caught"
+ },
+ {
+  "number": 4,
+  "name": "enable polarity inverted",
+  "old": "\t\telse if(enable)\n",
+  "new": "\t\telse if(!enable)\n",
+  "result": "caught"
+ },
+ {
+  "number": 5,
+  "name": "reset and enable priority swapped",
+  "old": "\t\tif(reset)\n\t\t\tpc <= 32'd0;\n\t\telse if(enable)\n\t\t\tpc <= pc_next;\n",
+  "new": "\t\tif(enable)\n\t\t\tpc <= pc_next;\n\t\telse if(reset)\n\t\t\tpc <= 32'd0;\n",
+  "result": "caught"
+ },
+ {
+  "number": 6,
+  "name": "blocking assignment instead of nonblocking",
+  "old": "\t\t\tpc <= pc_next;\n",
+  "new": "\t\t\tpc = pc_next;\n",
+  "result": "missed",
+  "harmless": "with a single edge-triggered register sampled after the clock edge, blocking vs nonblocking assignment yields the same observable pc value in this testbench.",
+  "reviewed": "harmless in hardware, which is the same for both kinds of assignment here"
+ },
+ {
+  "number": 7,
+  "name": "enable condition removed (pc updates every non-reset cycle)",
+  "old": "\t\telse if(enable)\n\t\t\tpc <= pc_next;\n",
+  "new": "\t\telse\n\t\t\tpc <= pc_next;\n",
+  "result": "caught"
+ },
+ {
+  "number": 8,
+  "name": "pc_next misaligned (shifted left by one)",
+  "old": "\t\t\tpc <= pc_next;\n",
+  "new": "\t\t\tpc <= {pc_next[30:0], 1'b0};\n",
+  "result": "caught"
+ }
+]

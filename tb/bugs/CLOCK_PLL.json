@@ -1,0 +1,63 @@
+[
+ {
+  "number": 1,
+  "name": "initial clock polarity inverted",
+  "old": "\t\tclock  = 1'b0;\n",
+  "new": "\t\tclock  = 1'b1;\n",
+  "result": "missed",
+  "harmless": "the initial clock polarity is only a power-on phase; once reset asserts, all synchronous state is initialized and the PLL delivers a stable 50% duty-cycle clock, so starting high versus low changes nothing in the processor."
+ },
+ {
+  "number": 2,
+  "name": "locked asserted before PLL is stable",
+  "old": "\t\tlocked = 1'b0;\n",
+  "new": "\t\tlocked = 1'b1;\n",
+  "result": "caught"
+ },
+ {
+  "number": 3,
+  "name": "lock delay sampled on wrong clock edge",
+  "old": "\t\trepeat(4) @(posedge clock_50);\n",
+  "new": "\t\trepeat(4) @(negedge clock_50);\n",
+  "result": "missed",
+  "harmless": "the buggy edge selection is only inside the `ifdef SIMULATION` stand-in, which is not synthesized, so the actual PLL and processor hardware are unaffected."
+ },
+ {
+  "number": 4,
+  "name": "generated clock never toggles",
+  "old": "\talways #(HALF_NS) clock = !clock;\n",
+  "new": "\talways #(HALF_NS) clock = clock;\n",
+  "result": "caught"
+ },
+ {
+  "number": 5,
+  "name": "output taken from wrong PLL clock tap",
+  "old": "\tassign clock = clocks[0];\n",
+  "new": "\tassign clock = clocks[1];\n",
+  "result": "missed",
+  "harmless": "all PLL output taps are configured identically (same multiply/divide, duty cycle and phase), so clocks[1] is the same 125 MHz clock as clocks[0]; the processor and the frequency-counting testbench cannot tell which tap was used."
+ },
+ {
+  "number": 6,
+  "name": "multiply and divide parameters swapped",
+  "old": "\t\t.clk0_multiply_by(MULTIPLY),\n\t\t.clk0_divide_by(DIVIDE),\n",
+  "new": "\t\t.clk0_multiply_by(DIVIDE),\n\t\t.clk0_divide_by(MULTIPLY),\n",
+  "result": "missed"
+ },
+ {
+  "number": 7,
+  "name": "duty cycle set far from 50 percent",
+  "old": "\t\t.clk0_duty_cycle(50),\n",
+  "new": "\t\t.clk0_duty_cycle(10),\n",
+  "result": "missed",
+  "harmless": "not applicable \u2014 a 10% duty cycle can matter (too-narrow high pulse), so the testbench should be strengthened."
+ },
+ {
+  "number": 8,
+  "name": "width_clock inconsistent with clocks vector",
+  "old": "\t\t.width_clock(5),\n",
+  "new": "\t\t.width_clock(4),\n",
+  "result": "missed",
+  "harmless": "only `clocks[0]` drives the processor `clock`, so changing `width_clock` from 5 to 4 does not alter the generated clock frequency, phase, or the `locked` behavior; the simulation stand-in ignores the PLL parameters entirely, and the testbench can only observe `clock`/`locked`, which are identical either way."
+ }
+]

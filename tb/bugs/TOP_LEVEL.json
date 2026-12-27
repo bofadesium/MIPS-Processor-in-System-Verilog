@@ -1,0 +1,44 @@
+[
+ {
+  "number": 1,
+  "name": "PC mux select inverted so branch taken/not-taken are swapped",
+  "old": "\tMUX2 PC_MUX (.d0(PCPlus4F), .d1(PCBranchM), .select(PCSrcM), .y(PCNextF));\n",
+  "new": "\tMUX2 PC_MUX (.d0(PCPlus4F), .d1(PCBranchM), .select(~PCSrcM), .y(PCNextF));\n",
+  "result": "caught"
+ },
+ {
+  "number": 2,
+  "name": "Forwarding mux A has MEM and WB results swapped",
+  "old": "\tMUX3 FORWARD_A (.d0(RD1E), .d1(ResultW), .d2(ALUOutM), .select(ForwardAE), .y(SrcAE));\n",
+  "new": "\tMUX3 FORWARD_A (.d0(RD1E), .d1(ALUOutM), .d2(ResultW), .select(ForwardAE), .y(SrcAE));\n",
+  "result": "caught"
+ },
+ {
+  "number": 3,
+  "name": "Instruction fetch address is off by one word (one bit too few)",
+  "old": "\t\t.read_address(PCF[9:2]),\n",
+  "new": "\t\t.read_address(PCF[8:1]),\n",
+  "result": "caught"
+ },
+ {
+  "number": 4,
+  "name": "Register file read ports rs and rt are swapped",
+  "old": "\t\t.read_register_one(InstrD[25:21]),\n\t\t.read_register_two(InstrD[20:16]),\n",
+  "new": "\t\t.read_register_one(InstrD[20:16]),\n\t\t.read_register_two(InstrD[25:21]),\n",
+  "result": "caught"
+ },
+ {
+  "number": 5,
+  "name": "ALU source mux select inverted so immediate and register are swapped",
+  "old": "\tMUX2 ALU_SOURCE_MUX (.d0(WriteDataE), .d1(SignImmE), .select(ALUSrcE), .y(SrcBE));\n",
+  "new": "\tMUX2 ALU_SOURCE_MUX (.d0(WriteDataE), .d1(SignImmE), .select(~ALUSrcE), .y(SrcBE));\n",
+  "result": "caught"
+ },
+ {
+  "number": 8,
+  "name": "Write-back result mux select inverted so loads take ALU result and ALU ops take memory data",
+  "old": "\tMUX2 RESULT_MUX (.d0(ALUOutW), .d1(ReadDataW), .select(MemtoRegW), .y(ResultW));\n",
+  "new": "\tMUX2 RESULT_MUX (.d0(ALUOutW), .d1(ReadDataW), .select(~MemtoRegW), .y(ResultW));\n",
+  "result": "caught"
+ }
+]

@@ -1,0 +1,60 @@
+[
+ {
+  "number": 1,
+  "name": "wrong clock edge",
+  "old": "\talways_ff @(posedge clock)\n",
+  "new": "\talways_ff @(negedge clock)\n",
+  "result": "caught"
+ },
+ {
+  "number": 2,
+  "name": "read not held during stall",
+  "old": "\t\tif(read_enable)\n\t\t\tinstruction <= memory[read_address];\n",
+  "new": "\t\tinstruction <= memory[read_address];\n",
+  "result": "caught"
+ },
+ {
+  "number": 3,
+  "name": "blocking assignment to instruction",
+  "old": "\t\t\tinstruction <= memory[read_address];\n",
+  "new": "\t\t\tinstruction = memory[read_address];\n",
+  "result": "missed",
+  "harmless": "`instruction` is a clocked pipeline-register output; blocking vs nonblocking only changes the simulation region (active vs NBA), not the settled value after the clock edge, and memory writes are nonblocking so there is no same-cycle write/read difference observed by the processor.",
+  "reviewed": "harmless in hardware, which is the same for both kinds of assignment here"
+ },
+ {
+  "number": 4,
+  "name": "read and write addresses swapped",
+  "old": "\t\tif(write_enable)\n\t\t\tmemory[write_address] <= write_data;\n\t\tif(read_enable)\n\t\t\tinstruction <= memory[read_address];\n",
+  "new": "\t\tif(write_enable)\n\t\t\tmemory[read_address] <= write_data;\n\t\tif(read_enable)\n\t\t\tinstruction <= memory[write_address];\n",
+  "result": "caught"
+ },
+ {
+  "number": 5,
+  "name": "off-by-one read address",
+  "old": "\t\t\tinstruction <= memory[read_address];\n",
+  "new": "\t\t\tinstruction <= memory[read_address + 8'd1];\n",
+  "result": "caught"
+ },
+ {
+  "number": 6,
+  "name": "write enable ignored",
+  "old": "\t\tif(write_enable)\n\t\t\tmemory[write_address] <= write_data;\n",
+  "new": "\t\tmemory[write_address] <= write_data;\n",
+  "result": "caught"
+ },
+ {
+  "number": 7,
+  "name": "initialization condition inverted",
+  "old": "\t\tif(INIT_FILE != \"\")\n",
+  "new": "\t\tif(INIT_FILE == \"\")\n",
+  "result": "caught"
+ },
+ {
+  "number": 8,
+  "name": "read enable polarity inverted",
+  "old": "\t\tif(read_enable)\n\t\t\tinstruction <= memory[read_address];\n",
+  "new": "\t\tif(!read_enable)\n\t\t\tinstruction <= memory[read_address];\n",
+  "result": "caught"
+ }
+]

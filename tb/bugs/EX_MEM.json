@@ -1,0 +1,51 @@
+[
+ {
+  "number": 1,
+  "name": "flush ignored in reset condition",
+  "old": "\t\tif(reset || flush)\n",
+  "new": "\t\tif(reset)\n",
+  "result": "caught"
+ },
+ {
+  "number": 2,
+  "name": "BranchEq and BranchNe swapped in update",
+  "old": "\t\t\t{RegWriteE, MemtoRegE, MemWriteE, BranchEqE, BranchNeE};\n",
+  "new": "\t\t\t{RegWriteE, MemtoRegE, MemWriteE, BranchNeE, BranchEqE};\n",
+  "result": "caught"
+ },
+ {
+  "number": 3,
+  "name": "WriteData truncated to 31 bits",
+  "old": "\t\tWriteDataM <= WriteDataE;\n",
+  "new": "\t\tWriteDataM <= WriteDataE[31:1];\n",
+  "result": "caught"
+ },
+ {
+  "number": 4,
+  "name": "Zero flag inverted",
+  "old": "\t\tZeroM      <= ZeroE;\n",
+  "new": "\t\tZeroM      <= ~ZeroE;\n",
+  "result": "caught"
+ },
+ {
+  "number": 5,
+  "name": "register clocked on negative edge",
+  "old": "\talways_ff @(posedge clock)\n",
+  "new": "\talways_ff @(negedge clock)\n",
+  "result": "caught"
+ },
+ {
+  "number": 7,
+  "name": "WriteReg always zero",
+  "old": "\t\tWriteRegM  <= WriteRegE;\n",
+  "new": "\t\tWriteRegM  <= 5'd0;\n",
+  "result": "caught"
+ },
+ {
+  "number": 8,
+  "name": "reset value set to ones instead of zeros",
+  "old": "\t\t\t{RegWriteM, MemtoRegM, MemWriteM, BranchEqM, BranchNeM} <= '0;\n",
+  "new": "\t\t\t{RegWriteM, MemtoRegM, MemWriteM, BranchEqM, BranchNeM} <= '1;\n",
+  "result": "caught"
+ }
+]

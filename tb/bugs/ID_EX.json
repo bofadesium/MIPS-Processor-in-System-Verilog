@@ -1,0 +1,58 @@
+[
+ {
+  "number": 1,
+  "name": "reset and flush both required instead of either",
+  "old": "\t\tif(reset || flush)\n",
+  "new": "\t\tif(reset && flush)\n",
+  "result": "caught"
+ },
+ {
+  "number": 2,
+  "name": "BranchEq and BranchNe swapped on update",
+  "old": "\t\t\t{RegWriteE, MemtoRegE, MemWriteE, BranchEqE, BranchNeE} <=\n\t\t\t\t{RegWriteD, MemtoRegD, MemWriteD, BranchEqD, BranchNeD};\n",
+  "new": "\t\t\t{RegWriteE, MemtoRegE, MemWriteE, BranchEqE, BranchNeE} <=\n\t\t\t\t{RegWriteD, MemtoRegD, MemWriteD, BranchNeD, BranchEqD};\n",
+  "result": "caught"
+ },
+ {
+  "number": 3,
+  "name": "ALUSrc inverted",
+  "old": "\t\tALUSrcE     <= ALUSrcD;\n",
+  "new": "\t\tALUSrcE     <= ~ALUSrcD;\n",
+  "result": "caught"
+ },
+ {
+  "number": 4,
+  "name": "RD1E driven by RD2D",
+  "old": "\t\tRD1E        <= RD1D;\n",
+  "new": "\t\tRD1E        <= RD2D;\n",
+  "result": "caught"
+ },
+ {
+  "number": 5,
+  "name": "SignImm shifted left by one",
+  "old": "\t\tSignImmE    <= SignImmD;\n",
+  "new": "\t\tSignImmE    <= {SignImmD[30:0], 1'b0};\n",
+  "result": "caught"
+ },
+ {
+  "number": 6,
+  "name": "RsE driven by RtD",
+  "old": "\t\tRsE         <= RsD;\n",
+  "new": "\t\tRsE         <= RtD;\n",
+  "result": "caught"
+ },
+ {
+  "number": 7,
+  "name": "RdE driven by RtD",
+  "old": "\t\tRdE         <= RdD;\n",
+  "new": "\t\tRdE         <= RtD;\n",
+  "result": "caught"
+ },
+ {
+  "number": 8,
+  "name": "ALUControl low bit forced to zero",
+  "old": "\t\tALUControlE <= ALUControlD;\n",
+  "new": "\t\tALUControlE <= {ALUControlD[2:1], 1'b0};\n",
+  "result": "caught"
+ }
+]

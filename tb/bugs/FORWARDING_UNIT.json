@@ -1,0 +1,58 @@
+[
+ {
+  "number": 1,
+  "name": "MEM zero-register forwarding enables writes to x0",
+  "old": "\t\tif(RegWriteM && WriteRegM != 5'd0 && WriteRegM == RsE)\n",
+  "new": "\t\tif(RegWriteM && WriteRegM == 5'd0 && WriteRegM == RsE)\n",
+  "result": "caught"
+ },
+ {
+  "number": 2,
+  "name": "ForwardAE MEM condition uses wrong source register",
+  "old": "\t\tif(RegWriteM && WriteRegM != 5'd0 && WriteRegM == RsE)\n\t\t\tForwardAE = 2'd2;\n",
+  "new": "\t\tif(RegWriteM && WriteRegM != 5'd0 && WriteRegM == RtE)\n\t\t\tForwardAE = 2'd2;\n",
+  "result": "caught"
+ },
+ {
+  "number": 3,
+  "name": "WB priority raised above MEM for ForwardAE",
+  "old": "\t\tif(RegWriteM && WriteRegM != 5'd0 && WriteRegM == RsE)\n\t\t\tForwardAE = 2'd2;\n\t\telse if(RegWriteW && WriteRegW != 5'd0 && WriteRegW == RsE)\n\t\t\tForwardAE = 2'd1;\n",
+  "new": "\t\tif(RegWriteW && WriteRegW != 5'd0 && WriteRegW == RsE)\n\t\t\tForwardAE = 2'd1;\n\t\telse if(RegWriteM && WriteRegM != 5'd0 && WriteRegM == RsE)\n\t\t\tForwardAE = 2'd2;\n",
+  "result": "caught"
+ },
+ {
+  "number": 4,
+  "name": "ForwardBE MEM condition compares against RsE instead of RtE",
+  "old": "\t\tif(RegWriteM && WriteRegM != 5'd0 && WriteRegM == RtE)\n\t\t\tForwardBE = 2'd2;\n",
+  "new": "\t\tif(RegWriteM && WriteRegM != 5'd0 && WriteRegM == RsE)\n\t\t\tForwardBE = 2'd2;\n",
+  "result": "caught"
+ },
+ {
+  "number": 5,
+  "name": "MEM forward value for ForwardAE uses WB encoding",
+  "old": "\t\t\tForwardAE = 2'd2;\n\t\telse if(RegWriteW && WriteRegW != 5'd0 && WriteRegW == RsE)\n\t\t\tForwardAE = 2'd1;\n",
+  "new": "\t\t\tForwardAE = 2'd1;\n\t\telse if(RegWriteW && WriteRegW != 5'd0 && WriteRegW == RsE)\n\t\t\tForwardAE = 2'd1;\n",
+  "result": "caught"
+ },
+ {
+  "number": 6,
+  "name": "MEM branch forwards without requiring RegWriteM",
+  "old": "\t\tif(RegWriteM && WriteRegM != 5'd0 && WriteRegM == RtE)\n\t\t\tForwardBE = 2'd2;\n",
+  "new": "\t\tif(WriteRegM != 5'd0 && WriteRegM == RtE)\n\t\t\tForwardBE = 2'd2;\n",
+  "result": "caught"
+ },
+ {
+  "number": 7,
+  "name": "WB forward value for ForwardBE uses MEM encoding",
+  "old": "\t\telse if(RegWriteW && WriteRegW != 5'd0 && WriteRegW == RtE)\n\t\t\tForwardBE = 2'd1;\n",
+  "new": "\t\telse if(RegWriteW && WriteRegW != 5'd0 && WriteRegW == RtE)\n\t\t\tForwardBE = 2'd2;\n",
+  "result": "caught"
+ },
+ {
+  "number": 8,
+  "name": "ForwardAE default selects ResultW instead of register file",
+  "old": "\t\telse\n\t\t\tForwardAE = 2'd0;\n\n\t\tif(RegWriteM && WriteRegM != 5'd0 && WriteRegM == RtE)\n",
+  "new": "\t\telse\n\t\t\tForwardAE = 2'd1;\n\n\t\tif(RegWriteM && WriteRegM != 5'd0 && WriteRegM == RtE)\n",
+  "result": "caught"
+ }
+]

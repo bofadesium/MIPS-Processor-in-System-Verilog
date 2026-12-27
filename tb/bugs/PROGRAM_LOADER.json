@@ -1,0 +1,58 @@
+[
+ {
+  "number": 1,
+  "name": "upper captured on wrong half phase",
+  "old": "\t\t\tif(!lower)\n\t\t\t\tupper <= switches;\n",
+  "new": "\t\t\tif(lower)\n\t\t\t\tupper <= switches;\n",
+  "result": "caught"
+ },
+ {
+  "number": 2,
+  "name": "write data halves swapped",
+  "old": "\t\t\t\twrite_data        <= {upper, switches};\n",
+  "new": "\t\t\t\twrite_data        <= {switches, upper};\n",
+  "result": "caught"
+ },
+ {
+  "number": 3,
+  "name": "write enables swapped between memories",
+  "old": "\t\t\t\tinstruction_write <= !select_data;\n\t\t\t\tdata_write        <= select_data;\n",
+  "new": "\t\t\t\tinstruction_write <= select_data;\n\t\t\t\tdata_write        <= !select_data;\n",
+  "result": "caught"
+ },
+ {
+  "number": 4,
+  "name": "address increments backwards on enter",
+  "old": "\t\t\t\tword[select_data] <= address + 8'd1;\n",
+  "new": "\t\t\t\tword[select_data] <= address - 8'd1;\n",
+  "result": "caught"
+ },
+ {
+  "number": 5,
+  "name": "half toggles to its current value instead of flipping",
+  "old": "\t\t\thalf[select_data] <= !lower;\n",
+  "new": "\t\t\thalf[select_data] <= lower;\n",
+  "result": "caught"
+ },
+ {
+  "number": 6,
+  "name": "address output reads the other memory's word",
+  "old": "\tassign address = word[select_data];\n",
+  "new": "\tassign address = word[!select_data];\n",
+  "result": "caught"
+ },
+ {
+  "number": 7,
+  "name": "lower output reads the other memory's half",
+  "old": "\tassign lower   = half[select_data];\n",
+  "new": "\tassign lower   = half[!select_data];\n",
+  "result": "caught"
+ },
+ {
+  "number": 8,
+  "name": "back condition allows stepping past word 0",
+  "old": "\t\t\tif(!lower && address != 8'd0)\n\t\t\t\tword[select_data] <= address - 8'd1;\n",
+  "new": "\t\t\tif(!lower || address != 8'd0)\n\t\t\t\tword[select_data] <= address - 8'd1;\n",
+  "result": "caught"
+ }
+]

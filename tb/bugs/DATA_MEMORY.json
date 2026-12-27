@@ -1,0 +1,58 @@
+[
+ {
+  "number": 1,
+  "name": "Initial file load condition inverted so content is never loaded when a file is given",
+  "old": "\t\tif(INIT_FILE != \"\")\n",
+  "new": "\t\tif(INIT_FILE == \"\")\n",
+  "result": "caught"
+ },
+ {
+  "number": 2,
+  "name": "Port A write enable inverted so writes happen when disabled and not when enabled",
+  "old": "\t\tif(a_write_enable)\n",
+  "new": "\t\tif(!a_write_enable)\n",
+  "result": "caught"
+ },
+ {
+  "number": 3,
+  "name": "Port A write data comes from port B instead of its own write data",
+  "old": "\t\t\tmemory[a_address] <= a_write_data;\n",
+  "new": "\t\t\tmemory[a_address] <= b_write_data;\n",
+  "result": "caught"
+ },
+ {
+  "number": 4,
+  "name": "Port A read data returns its own write data instead of memory",
+  "old": "\t\ta_read_data <= memory[a_address];\n",
+  "new": "\t\ta_read_data <= a_write_data;\n",
+  "result": "caught"
+ },
+ {
+  "number": 5,
+  "name": "Port B write enable inverted so writes happen when disabled and not when enabled",
+  "old": "\t\tif(b_write_enable)\n",
+  "new": "\t\tif(!b_write_enable)\n",
+  "result": "caught"
+ },
+ {
+  "number": 6,
+  "name": "Port B write data comes from port A instead of its own write data",
+  "old": "\t\t\tmemory[b_address] <= b_write_data;\n",
+  "new": "\t\t\tmemory[b_address] <= a_write_data;\n",
+  "result": "caught"
+ },
+ {
+  "number": 7,
+  "name": "Port B read data returns its own write data instead of memory",
+  "old": "\t\tb_read_data <= memory[b_address];\n",
+  "new": "\t\tb_read_data <= b_write_data;\n",
+  "result": "caught"
+ },
+ {
+  "number": 8,
+  "name": "Memory array halved to 128 entries so high addresses read as unknown",
+  "old": "\t(* ramstyle = \"M9K, no_rw_check\" *) logic [31:0] memory [0:255];\n",
+  "new": "\t(* ramstyle = \"M9K, no_rw_check\" *) logic [31:0] memory [0:127];\n",
+  "result": "caught"
+ }
+]

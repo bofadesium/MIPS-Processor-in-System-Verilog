@@ -1,0 +1,59 @@
+[
+ {
+  "number": 1,
+  "name": "load-use hazard requires both source registers to match instead of either",
+  "old": "\tassign load_use = MemtoRegE && RtE != 5'd0 && (RtE == RsD || RtE == RtD);\n",
+  "new": "\tassign load_use = MemtoRegE && RtE != 5'd0 && (RtE == RsD && RtE == RtD);\n",
+  "result": "caught"
+ },
+ {
+  "number": 2,
+  "name": "register index ports narrowed from 5 bits to 4 bits",
+  "old": "\tinput logic [4:0] RsD, RtD, RtE,\n",
+  "new": "\tinput logic [3:0] RsD, RtD, RtE,\n",
+  "result": "caught"
+ },
+ {
+  "number": 3,
+  "name": "PC enable uses AND instead of OR, so a taken branch does not restart fetch during a stall",
+  "old": "\tassign EnablePC = !load_use || PCSrcM;\n",
+  "new": "\tassign EnablePC = !load_use && PCSrcM;\n",
+  "result": "caught"
+ },
+ {
+  "number": 4,
+  "name": "ID stage is also held when a branch is taken",
+  "old": "\tassign EnableD  = !load_use;\n",
+  "new": "\tassign EnableD  = !load_use && !PCSrcM;\n",
+  "result": "missed",
+  "harmless": "when PCSrcM=1 the ID-stage instruction is annulled by FlushD and the corresponding EX-stage entry by FlushE, so whether EnableD holds or advances ID/EX has no observable effect on architectural state."
+ },
+ {
+  "number": 5,
+  "name": "decode-stage flush is inverted",
+  "old": "\tassign FlushD   = PCSrcM;\n",
+  "new": "\tassign FlushD   = !PCSrcM;\n",
+  "result": "caught"
+ },
+ {
+  "number": 6,
+  "name": "execute-stage flush requires both branch and load-use instead of either",
+  "old": "\tassign FlushE   = PCSrcM || load_use;\n",
+  "new": "\tassign FlushE   = PCSrcM && load_use;\n",
+  "result": "caught"
+ },
+ {
+  "number": 7,
+  "name": "memory-stage flush is driven by load-use instead of branch",
+  "old": "\tassign FlushM   = PCSrcM;\n",
+  "new": "\tassign FlushM   = load_use;\n",
+  "result": "caught"
+ },
+ {
+  "number": 8,
+  "name": "load-use enable is gated by the wrong polarity of MemtoRegE",
+  "old": "\tassign load_use = MemtoRegE && RtE != 5'd0 && (RtE == RsD || RtE == RtD);\n",
+  "new": "\tassign load_use = !MemtoRegE && RtE != 5'd0 && (RtE == RsD || RtE == RtD);\n",
+  "result": "caught"
+ }
+]

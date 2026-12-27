@@ -1,0 +1,58 @@
+[
+ {
+  "number": 1,
+  "name": "wrong clock edge: samples on negedge instead of posedge",
+  "old": "\talways_ff @(posedge clock)\n",
+  "new": "\talways_ff @(negedge clock)\n",
+  "result": "caught"
+ },
+ {
+  "number": 2,
+  "name": "reset polarity inverted: resets when reset is low",
+  "old": "\t\tif(reset)\n",
+  "new": "\t\tif(~reset)\n",
+  "result": "caught"
+ },
+ {
+  "number": 3,
+  "name": "control signals swapped in writeback concat",
+  "old": "\t\t\t{RegWriteW, MemtoRegW} <= {RegWriteM, MemtoRegM};\n",
+  "new": "\t\t\t{RegWriteW, MemtoRegW} <= {MemtoRegM, RegWriteM};\n",
+  "result": "caught"
+ },
+ {
+  "number": 4,
+  "name": "reset clears only RegWriteW, leaving MemtoRegW stale",
+  "old": "\t\t\t{RegWriteW, MemtoRegW} <= '0;\n",
+  "new": "\t\t\t{RegWriteW} <= '0;\n",
+  "result": "caught"
+ },
+ {
+  "number": 5,
+  "name": "ALUOutW holds its old value instead of capturing ALUOutM",
+  "old": "\t\tALUOutW   <= ALUOutM;\n",
+  "new": "\t\tALUOutW   <= ALUOutW;\n",
+  "result": "caught"
+ },
+ {
+  "number": 6,
+  "name": "WriteRegW truncated to low 4 bits, dropping bit 4",
+  "old": "\t\tWriteRegW <= WriteRegM;\n",
+  "new": "\t\tWriteRegW <= WriteRegM[3:0];\n",
+  "result": "caught"
+ },
+ {
+  "number": 7,
+  "name": "WriteRegW sourced from low bits of ALUOutM instead of WriteRegM",
+  "old": "\t\tWriteRegW <= WriteRegM;\n",
+  "new": "\t\tWriteRegW <= ALUOutM[4:0];\n",
+  "result": "caught"
+ },
+ {
+  "number": 8,
+  "name": "data registers only update when not reset, wrong priority",
+  "old": "\t\telse\n\t\t\t{RegWriteW, MemtoRegW} <= {RegWriteM, MemtoRegM};\n\n\t\tALUOutW   <= ALUOutM;\n\t\tWriteRegW <= WriteRegM;\n",
+  "new": "\t\telse begin\n\t\t\t{RegWriteW, MemtoRegW} <= {RegWriteM, MemtoRegM};\n\t\t\tALUOutW   <= ALUOutM;\n\t\t\tWriteRegW <= WriteRegM;\n\t\tend\n",
+  "result": "caught after a new check"
+ }
+]

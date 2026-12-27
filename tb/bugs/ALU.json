@@ -1,0 +1,51 @@
+[
+ {
+  "number": 1,
+  "name": "SUB operand order swapped (B - A instead of A - B)",
+  "old": "\tassign difference = SrcA - SrcB;\n",
+  "new": "\tassign difference = SrcB - SrcA;\n",
+  "result": "caught"
+ },
+ {
+  "number": 2,
+  "name": "SLT sign-select uses SrcB sign instead of SrcA",
+  "old": "\tassign less = (SrcA[31] != SrcB[31]) ? SrcA[31] : difference[31];\n",
+  "new": "\tassign less = (SrcA[31] != SrcB[31]) ? SrcB[31] : difference[31];\n",
+  "result": "caught"
+ },
+ {
+  "number": 3,
+  "name": "SLT result places less in bit 31 instead of bit 0",
+  "old": "\t\t\tSLT:     ALUResult = {31'd0, less};\n",
+  "new": "\t\t\tSLT:     ALUResult = {less, 31'd0};\n",
+  "result": "caught"
+ },
+ {
+  "number": 4,
+  "name": "ADD performs subtraction instead of addition",
+  "old": "\t\t\tADD:     ALUResult = SrcA + SrcB;\n",
+  "new": "\t\t\tADD:     ALUResult = SrcA - SrcB;\n",
+  "result": "caught"
+ },
+ {
+  "number": 5,
+  "name": "Zero flag inverted (nonzero means zero)",
+  "old": "\tassign Zero = (ALUResult == 32'd0);\n",
+  "new": "\tassign Zero = (ALUResult != 32'd0);\n",
+  "result": "caught"
+ },
+ {
+  "number": 6,
+  "name": "difference register one bit too narrow (30:0)",
+  "old": "\tlogic [31:0] difference;\n",
+  "new": "\tlogic [30:0] difference;\n",
+  "result": "caught"
+ },
+ {
+  "number": 7,
+  "name": "SLT case missing (falls through to default)",
+  "old": "\t\t\tSLT:     ALUResult = {31'd0, less};\n",
+  "new": "\n",
+  "result": "caught"
+ }
+]
