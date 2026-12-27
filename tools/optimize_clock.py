@@ -4,14 +4,17 @@
     tools/optimize_clock.py --rounds 6 --budget 1.00
 
 In each round Nemotron gets the slowest paths from Quartus's timing analyzer and the source, and writes several changes. A
-change stays only if every testbench passes, the clock is faster on average over three compilations, and the bubble sort
-takes less time. The testbenches of the whole processor can't be changed. The best version ends up in build/optimize/best,
-and --apply copies it into the project. Every try is written to results/clock.json.
+change stays only if every testbench passes and, on average over three compilations, the bubble sort takes less time. It
+also stays if it takes as long but the other slow paths got shorter, because the next change can build on that. If two
+changes of a round are good, they are merged and measured together. The testbenches of the whole processor can't be changed.
+The best version ends up in build/optimize/best, and --apply copies it into the project. Every try is written to
+results/clock.json.
 """
 import argparse
 import json
 import re
 import shutil
+import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -25,6 +28,7 @@ TARGET = (4, 1)  # asks Quartus for 200 MHz, more than it can reach, so that it 
 SEEDS = (1, 2, 3)
 AT_ONCE = 4  # compilations
 REPAIRS = 3
+SAME = 0.01  # differences below 1% can be chance
 PROTECTED = {f"tb/{name}_TB.sv" for name in WHOLE} | {"tb/check.svh"}
 SETTINGS = {"OPTIMIZATION_MODE", "OPTIMIZATION_TECHNIQUE", "PHYSICAL_SYNTHESIS_COMBO_LOGIC", "PHYSICAL_SYNTHESIS_REGISTER_DUPLICATION",
             "PHYSICAL_SYNTHESIS_REGISTER_RETIMING", "PHYSICAL_SYNTHESIS_EFFORT", "FITTER_EFFORT", "ROUTER_TIMING_OPTIMIZATION_LEVEL",
@@ -65,7 +69,8 @@ slowest one. The slowest path in detail:
 ```
 {detail}
 ```
-Sorting 16 values takes {cycles} clock cycles. A change is only kept if cycles divided by Fmax gets smaller too.
+All registers together miss 200 MHz by {too_slow:.0f} ns. Sorting 16 values takes {cycles} clock cycles. A change is kept if cycles
+divided by Fmax gets smaller, or if that stays the same and the sum of the {too_slow:.0f} ns gets clearly smaller.
 
 {history}
 # Your answer
@@ -142,12 +147,31 @@ class Version:
         return sum(result["restricted_fmax_mhz"] for result in self.results.values()) / len(self.results)
 
     @property
+    def too_slow(self):
+        """How much all registers together miss 200 MHz, in ns."""
+        return -sum(min(0, path[0]) for result in self.results.values() for path in result["paths"]) / len(self.results)
+
+    @property
     def microseconds(self):
         return self.cycles / self.fmax
 
+    def beats(self, other):
+        """Better on the seeds that both have been compiled with."""
+        if self.microseconds < other.microseconds * (1 - SAME):
+            return True
+        return self.microseconds < other.microseconds * (1 + SAME) and self.too_slow < other.too_slow * 0.9
+
+    def with_seeds(self, seeds):
+        part = Version(self.name, self.root, self.settings)
+        part.cycles, part.results = self.cycles, {seed: self.results[seed] for seed in seeds}
+        return part
+
+    def __str__(self):
+        return f"{self.fmax:.1f} MHz and {self.cycles} cycles, {self.microseconds:.2f} us for the sort, all paths together {self.too_slow:.0f} ns too slow"
+
     def numbers(self):
         return {"fmax_mhz": round(self.fmax, 2), "by_seed": {seed: result["restricted_fmax_mhz"] for seed, result in self.results.items()},
-                "cycles": self.cycles, "sort_us": round(self.microseconds, 2), "settings": self.settings,
+                "cycles": self.cycles, "sort_us": round(self.microseconds, 2), "too_slow_ns": round(self.too_slow), "settings": self.settings,
                 "logic_elements": self.results[SEEDS[0]]["logic_elements"], "registers": self.results[SEEDS[0]]["registers"],
                 "slowest": groups(self.results[SEEDS[0]])}
 
@@ -173,7 +197,7 @@ class Optimizer:
         version = self.best
         result = version.results[SEEDS[0]]
         text = PROMPT.format(files=files_of(version.root), protected=", ".join(sorted(PROTECTED)), fmax=version.fmax, period=1000 / version.fmax,
-                             paths="\n".join("- " + line for line in groups(result, 14)), detail=result["slowest_path"], cycles=version.cycles,
+                             paths="\n".join("- " + line for line in groups(result, 14)), detail=result["slowest_path"], cycles=version.cycles, too_slow=version.too_slow,
                              history=self.history(), focus=focus, how=HOW_TO_EDIT, settings=", ".join(sorted(SETTINGS)))
         return text + (f"\n\nA hint from the engineer: {self.hint}" if self.hint else "")
 
@@ -213,42 +237,65 @@ class Optimizer:
         entry["problem"] = problem[:1500]
         return None, entry
 
+    def measure(self, versions):
+        """Compiles with the first seed, and only what looks good with the others too. Returns what is better than the best."""
+        with ThreadPoolExecutor(AT_ONCE) as pool:
+            list(pool.map(lambda version: version.measure(SEEDS[0]), versions))
+            versions = [version for version in versions if not version.error]
+            promising = [version for version in versions if version.beats(self.best.with_seeds(SEEDS[:1]))]
+            list(pool.map(lambda job: job[0].measure(job[1]), [(version, seed) for version in promising for seed in SEEDS[1:]]))
+        return sorted((version for version in promising if version.beats(self.best)), key=lambda version: version.microseconds)
+
+    def merge(self, base, first, second, name):
+        """A version with both changes, or None if they touch the same lines or don't work together."""
+        root = copy_project(first.root, WORK / name)
+        for path in [*(second.root / "rtl").glob("*.sv"), *(second.root / "tb").glob("*.sv")]:
+            part = path.relative_to(second.root)
+            if not (root / part).exists():
+                shutil.copy(path, root / part)
+            elif (base / part).exists():
+                if subprocess.run(["git", "merge-file", "-q", root / part, base / part, path]).returncode:
+                    return None
+        version = Version(name, root, list(dict.fromkeys(first.settings + second.settings)))
+        try:
+            check_rules(root, base)
+            version.cycles = simulate(root)
+        except Refused:
+            return None
+        return version
+
     def round(self, number, count):
         names = [f"r{number}{letter}" for letter in "abcdef"[:count]]
         with ThreadPoolExecutor(count) as pool:
             candidates = list(pool.map(lambda pair: self.candidate(pair[1], FOCUS[pair[0] % len(FOCUS)]), enumerate(names)))
-        alive = [(version, entry) for version, entry in candidates if version]
-        with ThreadPoolExecutor(AT_ONCE) as pool:
-            list(pool.map(lambda pair: pair[0].measure(SEEDS[0]), alive))
-            for version, entry in alive:
-                if version.error:
-                    entry["outcome"] = "refused: Quartus can't compile it: " + version.error[:300]
-            before = self.best.results[SEEDS[0]]["restricted_fmax_mhz"]
-            alive = [pair for pair in alive if not pair[0].error]
-            promising = [pair for pair in alive if pair[0].fmax > before]
-            list(pool.map(lambda job: job[0].measure(job[1]), [(version, seed) for version, _ in promising for seed in SEEDS[1:]]))
-        better = None
-        for version, entry in alive:
+        entries = {entry["name"]: entry for _, entry in candidates}
+        alive = [version for version, _ in candidates if version]
+        better = self.measure(alive)
+        for version in alive:
+            entry = entries[version.name]
+            if version.error:
+                entry["outcome"] = "refused: Quartus can't compile it: " + version.error[:300]
+                continue
             entry.update(version.numbers())
-            text = f"{version.fmax:.1f} MHz and {version.cycles} cycles, {version.microseconds:.2f} us for the sort"
-            if version.fmax > self.best.fmax * 1.005 and version.microseconds < self.best.microseconds:
-                entry["outcome"] = f"faster: {text}"
-                if better is None or version.fmax > better[0].fmax:
-                    better = (version, entry)
-            else:
-                entry["outcome"] = f"not kept: {text}. The slowest path became {groups(version.results[SEEDS[0]], 1)[0]}"
-        self.log += [entry for _, entry in candidates]
+            entry["outcome"] = f"{'better' if version in better else 'not kept'}: {version}. Now the slowest path is {entry['slowest'][0]}"
+        self.log += entries.values()
         if better:
-            better[1]["outcome"] = "kept, " + better[1]["outcome"]
-            version = better[0]
-            version.root = copy_project(version.root, WORK / "best")
-            self.best = version
-            for _, entry in alive:
-                if entry["outcome"].startswith("faster"):
-                    entry["outcome"] += ". Another change was better, so this one isn't in the source above. It can be added to it"
-        for _, entry in candidates:
-            print(f"  {entry['name']}: {entry['summary'][:200]}\n      {entry['outcome']}", flush=True)
-        return bool(better)
+            base = copy_project(self.best.root, WORK / "base")
+            self.best = better[0]
+            merged = [self.best.name]
+            for version in better[1:]:
+                both = self.merge(base, self.best, version, f"r{number}{''.join(sorted(name[-1] for name in [*merged, version.name]))}")
+                if both and self.measure([both]):
+                    self.best = both
+                    merged.append(version.name)
+                else:
+                    entries[version.name]["outcome"] += ". It isn't in the source above, because it doesn't go together with another change that was better"
+            for name in merged:
+                entries[name]["outcome"] = "kept, " + entries[name]["outcome"]
+            self.best.root = copy_project(self.best.root, WORK / "best")
+        for entry in entries.values():
+            print(f"  {entry['name']}: {entry['summary'][:300]}\n      {entry['outcome']}", flush=True)
+        print(f"  best: {self.best.name}, {self.best}", flush=True)
 
 
 def main():
@@ -270,19 +317,20 @@ def main():
     if start.error:
         raise SystemExit(start.error)
     optimizer.best = start
-    print(f"start: {start.fmax:.1f} MHz, {start.cycles} cycles, {start.microseconds:.2f} us for the sort", flush=True)
-    this_run = {"model": MODEL, "hint": args.hint, "start": start.numbers(), "tries": optimizer.log}
+    print(f"start: {start}", flush=True)
+    this_run = {"model": MODEL, "hint": args.hint, "start": start.numbers(), "rounds": [], "tries": optimizer.log}
     log.append(this_run)
     try:
         for number in range(1, args.rounds + 1):
             print(f"round {number}, ${model.spent:.2f} so far", flush=True)
             optimizer.round(number, args.candidates)
-            this_run.update({"end": optimizer.best.numbers(), "cost_usd": round(model.spent, 4)})
+            this_run["rounds"].append({"round": number, "best": optimizer.best.name, **optimizer.best.numbers()})
+            this_run["cost_usd"] = round(model.spent, 4)
             LOG.parent.mkdir(exist_ok=True)
             LOG.write_text(json.dumps(log, indent=1) + "\n")
     finally:
         best = optimizer.best
-        print(f"best: {best.name}, {best.fmax:.1f} MHz, {best.cycles} cycles, {best.microseconds:.2f} us for the sort, ${model.spent:.2f}")
+        print(f"best: {best.name}, {best}. ${model.spent:.2f} spent")
     if args.apply and best is not start:
         for part in ("rtl", "tb"):
             for path in (best.root / part).glob("*.sv"):
