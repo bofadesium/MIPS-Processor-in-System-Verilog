@@ -39,7 +39,7 @@
   "name": "asynchronous reset added to always_ff",
   "old": "\talways_ff @(posedge clock)\n\tbegin\n",
   "new": "\talways_ff @(posedge clock or posedge reset_button)\n\tbegin\n",
-  "result": "missed"
+  "result": "caught after a new check"
  },
  {
   "number": 7,

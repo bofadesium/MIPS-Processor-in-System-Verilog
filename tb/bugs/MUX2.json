@@ -5,7 +5,8 @@
   "old": "\tinput  logic [WIDTH-1:0] d0, d1,\n",
   "new": "\tinput  logic [WIDTH:0] d0, d1,\n",
   "result": "missed",
-  "harmless": "the output port is only WIDTH bits, so the extra MSB is truncated and the driven WIDTH LSBs are unaffected."
+  "harmless": "the output port is only WIDTH bits, so the extra MSB is truncated and the driven WIDTH LSBs are unaffected.",
+  "reviewed": "harmless, the output is the same"
  },
  {
   "number": 3,
@@ -41,7 +42,8 @@
   "old": "\tinput  logic             select,\n",
   "new": "\tinput  logic             select = 1'b1,\n",
   "result": "missed",
-  "harmless": "select is always explicitly connected/driven in the testbench, so the default value has no observable effect."
+  "harmless": "select is always explicitly connected/driven in the testbench, so the default value has no observable effect.",
+  "reviewed": "harmless, the output is the same"
  },
  {
   "number": 8,

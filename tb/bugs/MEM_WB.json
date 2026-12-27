@@ -53,6 +53,7 @@
   "name": "data registers only update when not reset, wrong priority",
   "old": "\t\telse\n\t\t\t{RegWriteW, MemtoRegW} <= {RegWriteM, MemtoRegM};\n\n\t\tALUOutW   <= ALUOutM;\n\t\tWriteRegW <= WriteRegM;\n",
   "new": "\t\telse begin\n\t\t\t{RegWriteW, MemtoRegW} <= {RegWriteM, MemtoRegM};\n\t\t\tALUOutW   <= ALUOutM;\n\t\t\tWriteRegW <= WriteRegM;\n\t\tend\n",
-  "result": "caught after a new check"
+  "result": "missed",
+  "reviewed": "harmless, the data does nothing while the controls are cleared"
  }
 ]

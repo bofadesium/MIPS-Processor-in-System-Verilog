@@ -32,7 +32,7 @@
   "name": "select compared to 2 instead of testing select[1]",
   "old": "\tassign y = select[1] ? d2 : (select[0] ? d1 : d0);\n",
   "new": "\tassign y = (select == 2'd2) ? d2 : (select[0] ? d1 : d0);\n",
-  "result": "missed"
+  "result": "caught after a new check"
  },
  {
   "number": 6,

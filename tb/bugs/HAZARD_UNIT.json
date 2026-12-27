@@ -26,7 +26,8 @@
   "old": "\tassign EnableD  = !load_use;\n",
   "new": "\tassign EnableD  = !load_use && !PCSrcM;\n",
   "result": "missed",
-  "harmless": "when PCSrcM=1 the ID-stage instruction is annulled by FlushD and the corresponding EX-stage entry by FlushE, so whether EnableD holds or advances ID/EX has no observable effect on architectural state."
+  "harmless": "when PCSrcM=1 the ID-stage instruction is annulled by FlushD and the corresponding EX-stage entry by FlushE, so whether EnableD holds or advances ID/EX has no observable effect on architectural state.",
+  "reviewed": "harmless, the flush wins over the hold"
  },
  {
   "number": 5,
