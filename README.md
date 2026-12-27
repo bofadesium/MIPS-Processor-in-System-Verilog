@@ -1,4 +1,27 @@
-# 32-bit pipelined MIPS processor in SystemVerilog
+# SystemVerilog projects for the DE2-115 board
+
+A calculator, a pipelined MIPS processor, and a routing algorithm that runs on the processor, from the first project to the latest.
+
+## Contents
+
+1. [FIFO Calculator Hierarchical](#fifo-calculator-hierarchical)
+2. [MIPS Processor](#mips-processor)
+   - [On the board](#on-the-board)
+   - [How it works](#how-it-works)
+   - [Test it](#test-it)
+   - [Measure the clock](#measure-the-clock)
+   - [The Nemotron agent](#the-nemotron-agent)
+3. [Bellman-Ford](#bellman-ford)
+
+## FIFO Calculator Hierarchical
+
+A 6-bit calculator that stores up to eight entries in a FIFO and shows the answers one after the other. Its code is in
+[rattle-couplet-fpga](https://github.com/bofadesium/rattle-couplet-fpga/tree/008bd98/fpga/lab9), not here.
+
+Checking it with a proven answer key brought out two bugs, in the [overflow light](https://github.com/bofadesium/proven-testbench/tree/main/testbench-agent/designs/lab9ALU) and in
+[what the digits show when the memory is full](https://github.com/bofadesium/proven-testbench/tree/main/testbench-agent/designs/lab9Queue). Both links have a corrected version.
+
+## MIPS Processor
 
 A MIPS processor with five pipeline stages for the DE2-115 board (Cyclone IV E, EP4CE115F29C7). You enter a program and its
 data with 16 switches, and look at the results on the 7-segment digits, one for each press of a button. After power-up it
@@ -7,7 +30,7 @@ already has a bubble sort and 12 numbers.
 It runs `add`, `addi`, `beq`, `bne`, `lw` and `sw`, and also `slt`, which the bubble sort needs to compare two numbers, and
 `sub`.
 
-## On the board
+### On the board
 
 1. Open `MIPS_PROCESSOR.qpf` in Quartus, choose **Processing > Start Compilation**, and load
    `output_files/TOP_LEVEL.sof` with **Tools > Programmer**.
@@ -28,7 +51,7 @@ It runs `add`, `addi`, `beq`, `bne`, `lw` and `sw`, and also `slt`, which the bu
 
 Numbers are hexadecimal, and negative ones are in two's complement. LEDG8 is on when the processor has its clock.
 
-### Enter your own program
+#### Enter your own program
 
 1. Put SW17 up, and press KEY0 to start at address 0.
 2. Set the upper 16 bits of the first word and press KEY1. Set the lower 16 bits and press KEY1. Go on with the next word.
@@ -41,7 +64,7 @@ another program, write it like [`programs/bubble_sort.asm`](programs/bubble_sort
 knows that it can show the results. Registers are 0 only after loading the `.sof`, so set the ones you use. Both memories have 256 words. Sorting changes the data memory, so enter the values again,
 or load the `.sof` again, for a new run.
 
-## How it works
+### How it works
 
 `rtl/TOP_LEVEL.sv` only connects modules. Every other file in `rtl` is one module without modules inside.
 
@@ -64,7 +87,7 @@ Three things were added to the usual textbook datapath, because the bubble sort 
 The clock is 145 MHz, made from the board's 50 MHz by a PLL. `PLL_MULTIPLY` and `PLL_DIVIDE` in `TOP_LEVEL.qsf` set it. At this
 speed the bubble sort of 16 values in reverse order takes 1627 cycles, or 11.2 µs.
 
-## Test it
+### Test it
 
 You need Python 3.10 and [Icarus Verilog](https://steveicarus.github.io/iverilog/) 12 (`sudo apt install iverilog`).
 
@@ -80,13 +103,7 @@ Every module has a testbench in `tb`. Two more test the whole processor:
 - `PIPELINE_TB` runs 480 random programs in which almost every instruction depends on the ones before it, and compares the
   memory with a simple model that finishes one instruction at a time.
 
-## Bellman-Ford
-
-[`bellman_ford`](bellman_ford/README.md) runs the routing algorithm of Bellman and Ford on the processor. Nemotron wrote the assembly,
-and 10,000 random networks give the same answers as a reference that is proven right. The program and the processor are tested, not
-proven.
-
-## Measure the clock
+### Measure the clock
 
 ```sh
 python3 tools/measure_clock.py --seeds 1 2 3
@@ -96,7 +113,7 @@ The circuit reaches 151.5 MHz on average over three compilations, for the slowes
 86.7 MHz. The tool compiles a copy of the project in Quartus and asks the timing analyzer how fast the clock can be. It takes about a
 minute. With `--target 29/10` it checks the PLL setting instead.
 
-## The Nemotron agent
+### The Nemotron agent
 
 Two tools ask NVIDIA Nemotron 3.5 Super VL, on Nebius Token Factory, for ideas. Simulations and Quartus decide which of them
 count, so a wrong idea can't get in. Put your key in `.env` (see `.env.example`), and never commit it.
@@ -127,3 +144,9 @@ What came out of it. Both tools together have used about $1.90:
 Without advice, Nemotron found no circuit change that helped. The advice in `tools/hints` was written by Claude from a version it had sped up by
 hand. The third row is slower alone, but the last one builds on it. `results/clock.json` has every attempt, also the
 refused ones.
+
+## Bellman-Ford
+
+[`bellman_ford`](bellman_ford/README.md) runs the routing algorithm of Bellman and Ford on the processor. Nemotron wrote the assembly,
+and 10,000 random networks give the same answers as a reference that is proven right. The program and the processor are tested, not
+proven.
