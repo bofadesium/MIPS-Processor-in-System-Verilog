@@ -80,6 +80,12 @@ Every module has a testbench in `tb`. Two more test the whole processor:
 - `PIPELINE_TB` runs 480 random programs in which almost every instruction depends on the ones before it, and compares the
   memory with a simple model that finishes one instruction at a time.
 
+## Bellman-Ford
+
+[`bellman_ford`](bellman_ford/README.md) runs the routing algorithm of Bellman and Ford on the processor. Nemotron wrote the assembly,
+and 10,000 random networks give the same answers as a reference that is proven right. The program and the processor are tested, not
+proven.
+
 ## Measure the clock
 
 ```sh

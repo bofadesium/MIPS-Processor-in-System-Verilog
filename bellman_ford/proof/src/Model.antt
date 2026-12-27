@@ -1,0 +1,29 @@
+-- The algorithm of Bellman and Ford, as the assembly program does it: one table, changed in place.
+from routing.Contract use Link, entry
+from Prim.Native.Nat use min, suc, zero, ℕ, ◌+◌, ◌-◌
+from std.List use List, [], ◌∷◌
+
+abbrev pub put : List ℕ → ℕ → ℕ → List ℕ
+put [] v d = []
+put (old ∷ table) zero d = d ∷ table
+put (old ∷ table) (suc v) d = old ∷ put table v d
+
+-- is it cheaper to reach the target of this link through its source?
+abbrev pub relax : ℕ → List ℕ → Link → List ℕ
+relax far table e = put table e.target (min (entry far table e.target) (entry far table e.source + e.cost))
+
+abbrev pub sweep : ℕ → List Link → List ℕ → List ℕ
+sweep far [] table = table
+sweep far (e ∷ links) table = sweep far links (relax far table e)
+
+abbrev pub sweeps : ℕ → ℕ → List Link → List ℕ → List ℕ
+sweeps zero far links table = table
+sweeps (suc k) far links table = sweep far links (sweeps k far links table)
+
+abbrev pub all_far : ℕ → ℕ → List ℕ
+all_far zero far = []
+all_far (suc n) far = far ∷ all_far n far
+
+-- the cheapest cost from router s to each of the n routers
+abbrev pub bellman_ford : ℕ → ℕ → List Link → ℕ → List ℕ
+bellman_ford n far links s = sweeps (n - 1) far links (put (all_far n far) s 0)

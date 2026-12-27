@@ -1,0 +1,42 @@
+-- What a table of cheapest routes has to say. Nothing here mentions how it is worked out.
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌<◌, ◌≤◌
+from std.List use List, [], ◌∷◌
+from std.Logic use ◌⊎◌
+from std.Path use ◌≡◌
+
+-- a link that goes one way, between routers that are numbered from 0
+pub record Link : Type 0 where
+  pub source : ℕ
+  pub target : ℕ
+  pub cost : ℕ
+
+abbrev pub In : Link → List Link → Type 0
+In e [] = ⊥
+In e (l ∷ links) = (e ≡ l) ⊎ In e links
+
+-- A route is the list of its links, the last one first. It leads from the router s to v, and uses only links that exist.
+abbrev pub Route : List Link → ℕ → List Link → ℕ → Type 0
+Route links s [] v = s ≡ v
+Route links s (e ∷ route) v = In e links × (e.target ≡ v) × Route links s route e.source
+
+abbrev pub total : List Link → ℕ
+total [] = 0
+total (e ∷ route) = total route + e.cost
+
+-- the entry of router v, where far stands for "no route"
+abbrev pub entry : ℕ → List ℕ → ℕ → ℕ
+entry far [] v = far
+entry far (d ∷ table) zero = d
+entry far (d ∷ table) (suc v) = entry far table v
+
+-- every link joins two of the n routers, and costs at most c
+abbrev pub Fits : ℕ → ℕ → List Link → Type 0
+Fits n c [] = Unit {0}
+Fits n c (e ∷ links) = (e.source < n) × (e.target < n) × (e.cost ≤ c) × Fits n c links
+
+-- For every router v: its entry is the cost of a route that exists, or it is far and there is no route at all. And no route
+-- to v is cheaper than its entry.
+pub record Cheapest (far : ℕ) (links : List Link) (s : ℕ) (table : List ℕ) : Type 0 where
+  pub real : (v : ℕ) → ((route : List Link) × Route links s route v × (total route ≡ entry far table v))
+      ⊎ ((entry far table v ≡ far) × ((route : List Link) → Route links s route v → ⊥))
+  pub least : (v : ℕ) (route : List Link) → Route links s route v → entry far table v ≤ total route

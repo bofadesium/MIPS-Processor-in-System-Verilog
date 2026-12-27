@@ -1,0 +1,338 @@
+-- The table of Bellman-Ford is right for every network: any number of routers and links, and any costs that stay below far.
+from routing.Contract use Cheapest, Fits, In, Link, Route, entry, total
+from routing.Model use all_far, bellman_ford, put, relax, sweep, sweeps
+from Prim.Native.Nat use min, suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from native.Decide use dec_le, ℕ_discrete
+from native.Nat use mul-le-mul_right
+from std.List use List, [], ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev size : {A : Type 0} → List A → ℕ
+size [] = 0
+size (a ∷ l) = suc (size l)
+
+-- 1. The table: what a changed entry does to the others.
+
+size-put : (table : List ℕ) (w d : ℕ) → size (put table w d) ≡ size table
+size-put [] w d = refl
+size-put (a ∷ table) zero d = refl
+size-put (a ∷ table) (suc w) d = omega (size-put table w d)
+
+entry-put : (far : ℕ) (table : List ℕ) (w d v : ℕ)
+    → (entry far (put table w d) v ≡ entry far table v) ⊎ ((w ≡ v) × (entry far (put table w d) v ≡ d))
+entry-put far [] w d v = inl refl
+entry-put far (a ∷ table) zero d zero = inr (refl, refl)
+entry-put far (a ∷ table) zero d (suc v) = inl refl
+entry-put far (a ∷ table) (suc w) d zero = inl refl
+entry-put far (a ∷ table) (suc w) d (suc v) = grind_qf (entry-put far table w d v)
+
+entry-put_same : (far : ℕ) (table : List ℕ) (w d : ℕ) → w < size table → entry far (put table w d) w ≡ d
+entry-put_same far [] w d h = absurd omega
+entry-put_same far (a ∷ table) zero d h = refl
+entry-put_same far (a ∷ table) (suc w) d h = entry-put_same far table w d omega
+
+size-all_far : (n far : ℕ) → size (all_far n far) ≡ n
+size-all_far zero far = refl
+size-all_far (suc n) far = omega (size-all_far n far)
+
+entry-all_far : (n far v : ℕ) → entry far (all_far n far) v ≡ far
+entry-all_far zero far v = refl
+entry-all_far (suc n) far zero = refl
+entry-all_far (suc n) far (suc v) = entry-all_far n far v
+
+-- 2. Nothing in the table is made up: an entry is far, or the cost of a route.
+
+Real : ℕ → List Link → ℕ → List ℕ → Type 0
+Real far links s table = (v : ℕ) → (entry far table v ≤ far)
+    × ((entry far table v ≡ far) ⊎ ((route : List Link) × Route links s route v × (total route ≡ entry far table v)))
+
+relax_real : (far : ℕ) (links : List Link) (s : ℕ) (table : List ℕ) (e : Link) → In e links
+    → Real far links s table → Real far links s (relax far table e)
+unfolding Real
+relax_real far links s table e known real v =
+    go (entry-put far table e.target (min (entry far table e.target) (entry far table e.source + e.cost)) v)
+       (real v) (real e.target) (real e.source)
+  where
+    new : ℕ
+    new = entry far (relax far table e) v
+    Good : ℕ → ℕ → Type 0
+    Good w d = (d ≤ far) × ((d ≡ far) ⊎ ((route : List Link) × Route links s route w × (total route ≡ d)))
+    keep : new ≡ entry far table e.target → Good e.target (entry far table e.target) → Good e.target new
+    keep same old = subst (Good e.target) (sym same) old
+    go : (new ≡ entry far table v) ⊎ ((e.target ≡ v) × (new ≡ min (entry far table e.target) (entry far table e.source + e.cost)))
+        → Good v (entry far table v) → Good e.target (entry far table e.target) → Good e.source (entry far table e.source)
+        → Good v new
+    go (inl same) old _ _ = subst (Good v) (sym same) old
+    go (inr (here, set)) _ old (_, inl none) = subst (λ w. Good w new) here (keep omega old)
+    go (inr (here, set)) _ old (low, inr (route, leads, cost)) =
+        subst (λ w. Good w new) here (choose (dec_le (entry far table e.target) (entry far table e.source + e.cost)))
+      where
+        choose : Dec (entry far table e.target ≤ entry far table e.source + e.cost) → Good e.target new
+        choose (yes h) = keep omega old
+        choose (no h) = (omega, inr (e ∷ route, (known, refl, leads), omega))
+
+sweep_real : (far : ℕ) (links : List Link) (s : ℕ) (some : List Link) (table : List ℕ)
+    → ((e : Link) → In e some → In e links) → Real far links s table → Real far links s (sweep far some table)
+sweep_real far links s [] table within real = real
+sweep_real far links s (e ∷ some) table within real =
+    sweep_real far links s some (relax far table e) (λ l h. within l (inr h))
+      (relax_real far links s table e (within e (inl refl)) real)
+
+sweeps_real : (k far : ℕ) (links : List Link) (s : ℕ) (table : List ℕ)
+    → Real far links s table → Real far links s (sweeps k far links table)
+sweeps_real zero far links s table real = real
+sweeps_real (suc k) far links s table real =
+    sweep_real far links s links (sweeps k far links table) (λ l h. h) (sweeps_real k far links s table real)
+
+start_real : (n far : ℕ) (links : List Link) (s : ℕ) → Real far links s (put (all_far n far) s 0)
+unfolding Real
+start_real n far links s v = go (entry-put far (all_far n far) s 0 v)
+  where
+    new : ℕ
+    new = entry far (put (all_far n far) s 0) v
+    go : (new ≡ entry far (all_far n far) v) ⊎ ((s ≡ v) × (new ≡ 0))
+        → (new ≤ far) × ((new ≡ far) ⊎ ((route : List Link) × Route links s route v × (total route ≡ new)))
+    go (inl same) = (omega (entry-all_far n far v), inl (same ∙ entry-all_far n far v))
+    go (inr (here, nought)) = (omega, inr ([], here, sym nought))
+
+-- 3. After k rounds no route of up to k links is cheaper than its entry.
+
+relax_lower : (far : ℕ) (table : List ℕ) (e : Link) (v : ℕ) → entry far (relax far table e) v ≤ entry far table v
+relax_lower far table e v =
+    go (entry-put far table e.target (min (entry far table e.target) (entry far table e.source + e.cost)) v)
+  where
+    new : ℕ
+    new = entry far (relax far table e) v
+    go : (new ≡ entry far table v) ⊎ ((e.target ≡ v) × (new ≡ min (entry far table e.target) (entry far table e.source + e.cost)))
+        → new ≤ entry far table v
+    go (inl same) = omega
+    go (inr (here, set)) = omega (ap (entry far table) here)
+
+sweep_lower : (far : ℕ) (links : List Link) (table : List ℕ) (v : ℕ) → entry far (sweep far links table) v ≤ entry far table v
+sweep_lower far [] table v = omega
+sweep_lower far (e ∷ links) table v = omega (sweep_lower far links (relax far table e) v, relax_lower far table e v)
+
+size-sweep : (far : ℕ) (links : List Link) (table : List ℕ) → size (sweep far links table) ≡ size table
+size-sweep far [] table = refl
+size-sweep far (e ∷ links) table = size-sweep far links (relax far table e) ∙ size-put table e.target _
+
+size-sweeps : (k far : ℕ) (links : List Link) (table : List ℕ) → size (sweeps k far links table) ≡ size table
+size-sweeps zero far links table = refl
+size-sweeps (suc k) far links table = size-sweep far links (sweeps k far links table) ∙ size-sweeps k far links table
+
+-- one round takes every link into account
+sweep_link : (far : ℕ) (links : List Link) (table : List ℕ) (e : Link) → In e links → e.target < size table
+    → entry far (sweep far links table) e.target ≤ entry far table e.source + e.cost
+sweep_link far [] table e h fits = absurd h
+sweep_link far (l ∷ links) table e (inl same) fits =
+    omega (sweep_lower far links (relax far table l) e.target,
+      subst (λ (x : Link). entry far (relax far table x) e.target ≤ entry far table e.source + e.cost) same now)
+  where
+    now : entry far (relax far table e) e.target ≤ entry far table e.source + e.cost
+    now = omega (entry-put_same far table e.target (min (entry far table e.target) (entry far table e.source + e.cost)) fits)
+sweep_link far (l ∷ links) table e (inr h) fits =
+    omega (sweep_link far links (relax far table l) e h (omega (size-put table l.target
+        (min (entry far table l.target) (entry far table l.source + l.cost)))),
+      relax_lower far table l e.source)
+
+fits_in : (n c : ℕ) (links : List Link) (e : Link) → Fits n c links → In e links
+    → (e.source < n) × (e.target < n) × (e.cost ≤ c)
+fits_in n c [] e f h = absurd h
+fits_in n c (l ∷ links) e (a, b, d, f) (inl same) =
+    subst (λ (x : Link). (x.source < n) × (x.target < n) × (x.cost ≤ c)) (sym same) (a, b, d)
+fits_in n c (l ∷ links) e (a, b, d, f) (inr h) = fits_in n c links e f h
+
+sweeps_least : (k n c far : ℕ) (links : List Link) (s : ℕ) → s < n → Fits n c links
+    → (route : List Link) (v : ℕ) → Route links s route v → size route ≤ k
+    → entry far (sweeps k far links (put (all_far n far) s 0)) v ≤ total route
+sweeps_least zero n c far links s inside fits [] v here short =
+    omega (ap (entry far (put (all_far n far) s 0)) here,
+      entry-put_same far (all_far n far) s 0 (omega (size-all_far n far)))
+sweeps_least zero n c far links s inside fits (e ∷ route) v leads short = absurd omega
+sweeps_least (suc k) n c far links s inside fits [] v here short =
+    omega (sweep_lower far links (sweeps k far links (put (all_far n far) s 0)) v,
+      sweeps_least k n c far links s inside fits [] v here omega)
+sweeps_least (suc k) n c far links s inside fits (e ∷ route) v (known, here, leads) short =
+    omega (ap (entry far (sweeps (suc k) far links start)) here,
+      sweep_link far links (sweeps k far links start) e known
+        (omega ((fits_in n c links e fits known).1, size-sweeps k far links start, size-put (all_far n far) s 0, size-all_far n far)),
+      sweeps_least k n c far links s inside fits route e.source leads omega)
+  where
+    start : List ℕ
+    start = put (all_far n far) s 0
+
+-- 4. A route never needs to visit a router twice. So a route to one of n routers has a version of fewer than n links that costs
+-- no more, and n - 1 rounds are enough.
+
+-- the routers of a route, the last one first
+abbrev visited : ℕ → List Link → List ℕ
+visited s [] = s ∷ []
+visited s (e ∷ route) = e.target ∷ visited s route
+
+abbrev Has : ℕ → List ℕ → Type 0
+Has v [] = ⊥
+Has v (w ∷ list) = (v ≡ w) ⊎ Has v list
+
+abbrev Differ : List ℕ → Type 0
+Differ [] = Unit {0}
+Differ (v ∷ list) = (Has v list → ⊥) × Differ list
+
+abbrev Below : ℕ → List ℕ → Type 0
+Below n [] = Unit {0}
+Below n (v ∷ list) = (v < n) × Below n list
+
+dec_has : (v : ℕ) (list : List ℕ) → Dec (Has v list)
+dec_has v [] = no λ h. h
+dec_has v (w ∷ list) = go (ℕ_discrete v w) (dec_has v list)
+  where
+    go : Dec (v ≡ w) → Dec (Has v list) → Dec (Has v (w ∷ list))
+    go (yes h) _ = yes (inl h)
+    go (no _) (yes h) = yes (inr h)
+    go (no a) (no b) = no (elim [ inl h ↦ a h | inr h ↦ b h ])
+
+-- different numbers below n are at most n: take out the greatest and go on
+without : ℕ → List ℕ → List ℕ
+without v [] = []
+without v (w ∷ list) = elim (ℕ_discrete v w) [ yes _ ↦ list | no _ ↦ w ∷ without v list ]
+
+has_without : (v u : ℕ) (list : List ℕ) → Has u (without v list) → Has u list
+unfolding without
+has_without v u [] h = h
+has_without v u (w ∷ list) h = go (has_without v u list) (ℕ_discrete v w) h
+  where
+    go : (Has u (without v list) → Has u list)
+        → (d : Dec (v ≡ w)) → Has u (elim d [ yes _ ↦ list | no _ ↦ w ∷ without v list ]) → Has u (w ∷ list)
+    go rest (yes _) h = inr h
+    go rest (no _) (inl h) = inl h
+    go rest (no _) (inr h) = inr (rest h)
+
+without_differ : (v : ℕ) (list : List ℕ) → Differ list → Differ (without v list)
+unfolding without
+without_differ v [] h = h
+without_differ v (w ∷ list) (new, rest) = go (without_differ v list rest) (ℕ_discrete v w)
+  where
+    go : Differ (without v list) → (d : Dec (v ≡ w)) → Differ (elim d [ yes _ ↦ list | no _ ↦ w ∷ without v list ])
+    go _ (yes _) = rest
+    go fewer (no _) = (λ h. new (has_without v w list h), fewer)
+
+without_below : (n : ℕ) (list : List ℕ) → Differ list → Below (suc n) list → Below n (without n list)
+unfolding without
+without_below n [] h b = b
+without_below n (w ∷ list) (new, rest) (low, b) = go (without_below n list rest b) (ℕ_discrete n w)
+  where
+    go : Below n (without n list) → (d : Dec (n ≡ w)) → Below n (elim d [ yes _ ↦ list | no _ ↦ w ∷ without n list ])
+    go _ (yes same) = lower list b (λ h. new (subst (λ x. Has x list) same h))
+      where
+        lower : (l : List ℕ) → Below (suc n) l → (Has n l → ⊥) → Below n l
+        lower [] _ _ = tt
+        lower (x ∷ l) (lx, bl) not_in = (omega (λ (h : n ≡ x). not_in (inl h)), lower l bl (λ h. not_in (inr h)))
+    go fewer (no other) = (omega, fewer)
+
+size-without : (v : ℕ) (list : List ℕ) → size list ≤ suc (size (without v list))
+unfolding without
+size-without v [] = omega
+size-without v (w ∷ list) = go (size-without v list) (ℕ_discrete v w)
+  where
+    go : size list ≤ suc (size (without v list))
+        → (d : Dec (v ≡ w)) → suc (size list) ≤ suc (size (elim d [ yes _ ↦ list | no _ ↦ w ∷ without v list ]))
+    go _ (yes _) = omega
+    go fewer (no _) = omega
+
+few_differ : (n : ℕ) (list : List ℕ) → Differ list → Below n list → size list ≤ n
+few_differ zero [] h b = omega
+few_differ zero (v ∷ list) h (low, _) = absurd omega
+few_differ (suc n) list h b =
+    omega (size-without n list, few_differ n (without n list) (without_differ n list h) (without_below n list h b))
+
+Simple : List Link → ℕ → ℕ → ℕ → Type 0
+Simple links s v most = (route : List Link) × Route links s route v × Differ (visited s route) × (total route ≤ most)
+
+-- where a simple route already visits x, it can end there
+cut : (links : List Link) (s x : ℕ) (route : List Link) (v : ℕ) → Route links s route v → Differ (visited s route)
+    → Has x (visited s route) → Simple links s x (total route)
+unfolding Simple
+cut links s x [] v here differ (inl same) = ([], sym same, differ, omega)
+cut links s x [] v here differ (inr h) = absurd h
+cut links s x (e ∷ route) v (known, here, leads) differ (inl same) = (e ∷ route, (known, sym same, leads), differ, omega)
+cut links s x (e ∷ route) v (known, here, leads) (_, differ) (inr h) =
+    let (r, l, d, c) = cut links s x route e.source leads differ h in (r, l, d, omega)
+
+simplify : (links : List Link) (s : ℕ) (route : List Link) (v : ℕ) → Route links s route v → Simple links s v (total route)
+unfolding Simple
+simplify links s [] v here = ([], here, ((λ h. h), tt), omega)
+simplify links s (e ∷ route) v (known, here, leads) = go (simplify links s route e.source leads)
+  where
+    go : Simple links s e.source (total route) → Simple links s v (total route + e.cost)
+    go (r, l, d, c) = choose (dec_has e.target (visited s r))
+      where
+        choose : Dec (Has e.target (visited s r)) → Simple links s v (total route + e.cost)
+        choose (yes h) = let (r', l', d', c') = cut links s e.target r e.source l d h
+            in (r', subst (Route links s r') here l', d', omega)
+        choose (no h) = (e ∷ r, (known, here, l), (h, d), omega)
+
+visited_below : (n c : ℕ) (links : List Link) (s : ℕ) → s < n → Fits n c links
+    → (route : List Link) (v : ℕ) → Route links s route v → Below n (visited s route)
+visited_below n c links s inside fits [] v _ = (inside, tt)
+visited_below n c links s inside fits (e ∷ route) v (known, _, leads) =
+    ((fits_in n c links e fits known).1, visited_below n c links s inside fits route e.source leads)
+
+size-visited : (s : ℕ) (route : List Link) → size (visited s route) ≡ suc (size route)
+size-visited s [] = refl
+size-visited s (e ∷ route) = omega (size-visited s route)
+
+total_small : (n c : ℕ) (links : List Link) (s : ℕ) → Fits n c links
+    → (route : List Link) (v : ℕ) → Route links s route v → total route ≤ size route * c
+total_small n c links s fits [] v _ = omega
+total_small n c links s fits (e ∷ route) v (known, _, leads) =
+    omega ((fits_in n c links e fits known).2, total_small n c links s fits route e.source leads)
+
+short_route : (n c : ℕ) (links : List Link) (s : ℕ) → s < n → Fits n c links
+    → (route : List Link) (v : ℕ) → Route links s route v
+    → (short : List Link) × Route links s short v × (size short ≤ n - 1) × (total short ≤ total route)
+unfolding Simple
+short_route n c links s inside fits route v leads =
+    let (r, l, d, cheap) = simplify links s route v leads
+    in (r, l, omega (size-visited s r, few_differ n (visited s r) d (visited_below n c links s inside fits r v l)), cheap)
+
+-- 5. Together.
+
+-- For any n routers, any links between them that cost at most c, and any router s: if (n - 1) * c is below far, then the table
+-- of bellman_ford is the table of the cheapest routes.
+pub bellman_ford_right : (n c far : ℕ) (links : List Link) (s : ℕ) → s < n → Fits n c links → (n - 1) * c < far
+    → Cheapest far links s (bellman_ford n far links s)
+unfolding Real
+bellman_ford_right n c far links s inside fits room = record { real = honest; least = low }
+  where
+    table : List ℕ
+    table = bellman_ford n far links s
+    low : (v : ℕ) (route : List Link) → Route links s route v → entry far table v ≤ total route
+    low v route leads =
+        let (r, l, few, cheap) = short_route n c links s inside fits route v leads
+        in omega (sweeps_least (n - 1) n c far links s inside fits r v l few)
+    honest : (v : ℕ) → ((route : List Link) × Route links s route v × (total route ≡ entry far table v))
+        ⊎ ((entry far table v ≡ far) × ((route : List Link) → Route links s route v → ⊥))
+    honest v = go (sweeps_real (n - 1) far links s _ (start_real n far links s) v).1
+      where
+        go : (entry far table v ≡ far) ⊎ ((route : List Link) × Route links s route v × (total route ≡ entry far table v))
+            → ((route : List Link) × Route links s route v × (total route ≡ entry far table v))
+            ⊎ ((entry far table v ≡ far) × ((route : List Link) → Route links s route v → ⊥))
+        go (inr found) = inl found
+        go (inl none) = inr (none, λ route leads.
+            let (r, l, few, _) = short_route n c links s inside fits route v leads
+            in omega (sweeps_least (n - 1) n c far links s inside fits r v l few,
+                total_small n c links s fits r v l, mul-le-mul_right c few))
+
+-- The contract leaves no choice: two tables that meet it agree on every router.
+pub only_one_answer : (far : ℕ) (links : List Link) (s : ℕ) (a b : List ℕ)
+    → Cheapest far links s a → Cheapest far links s b → (v : ℕ) → entry far a v ≡ entry far b v
+only_one_answer far links s a b right_a right_b v = go (right_a.real v) (right_b.real v)
+  where
+    Answer : List ℕ → Type 0
+    Answer t = ((route : List Link) × Route links s route v × (total route ≡ entry far t v))
+        ⊎ ((entry far t v ≡ far) × ((route : List Link) → Route links s route v → ⊥))
+    go : Answer a → Answer b → entry far a v ≡ entry far b v
+    go (inl (r, l, c)) (inl (r', l', c')) = omega (right_a.least v r' l', right_b.least v r l)
+    go (inl (r, l, _)) (inr (_, none)) = absurd (none r l)
+    go (inr (_, none)) (inl (r, l, _)) = absurd (none r l)
+    go (inr (x, _)) (inr (y, _)) = omega
