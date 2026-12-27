@@ -109,7 +109,8 @@ module TOP_LEVEL #(
 
 	logic        ValidD, RegWriteD, MemtoRegD, MemWriteD, BranchEqD, BranchNeD, ALUSrcD, RegDstD;
 	logic [2:0]  ALUControlD;
-	logic [31:0] InstrD, PCPlus4D, RD1D, RD2D, SignImmD;
+	logic [31:0] InstrF, InstrD, PCPlus4D, RD1D, RD2D, SignImmD;
+	logic        ValidF;
 
 	logic        RegWriteE, MemtoRegE, MemWriteE, BranchEqE, BranchNeE, ALUSrcE, RegDstE, ZeroE;
 	logic [2:0]  ALUControlE;
@@ -137,7 +138,8 @@ module TOP_LEVEL #(
 	.reset(cpu_reset),
 	.enable(EnablePC),
 	.pc_next(PCNextF),
-	.pc(PCF)
+	.pc(PCF),
+	.ValidF(ValidF)
 	);
 
 	ADDER PC_PLUS_4 (.a(PCF), .b(32'd4), .sum(PCPlus4F));
@@ -148,9 +150,9 @@ module TOP_LEVEL #(
 	.write_enable(load_instruction),
 	.write_address(load_write_address),
 	.write_data(load_word),
-	.read_enable(EnableD),
-	.read_address(PCF[9:2]),
-	.instruction(InstrD)
+	.read_enable(EnablePC),
+	.read_address(PCNextF[9:2]),
+	.instruction(InstrF)
 	);
 
 	IF_ID IFID
@@ -160,8 +162,11 @@ module TOP_LEVEL #(
 	.flush(FlushD),
 	.enable(EnableD),
 	.PCPlus4F(PCPlus4F),
+	.InstrF(InstrF),
+	.ValidF(ValidF),
 	.ValidD(ValidD),
-	.PCPlus4D(PCPlus4D)
+	.PCPlus4D(PCPlus4D),
+	.InstrD(InstrD)
 	);
 
 	// ---------------------------------------------------------------- ID: decode and read the registers

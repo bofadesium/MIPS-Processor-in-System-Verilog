@@ -1,0 +1,5 @@
+Do only this step, in REGISTERS.sv, its testbench and the port list of REGMEM in TOP_LEVEL. Reading the register file costs 5 levels
+of multiplexers now, because the reset forces it to be made of 1024 separate registers. The programs don't need registers to be
+cleared. Remove the reset port and the reset branch, and put an initial block with a for loop there that sets all registers to 0.
+Quartus can then use block RAM, because the read addresses come straight from the IF/ID register. Keep the bypass and the rule
+that register 0 is never written. In REGISTERS_TB remove the reset and what tests it, and keep all other checks.

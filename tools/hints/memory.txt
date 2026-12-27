@@ -1,4 +1,5 @@
-Do only this step. A loaded value leaves the block RAM in WB now, and goes through the result multiplexer, the forwarding
+Do only this step. DATA_MEMORY.sv and its testbench stay exactly as they are, with a clocked read: only what TOP_LEVEL connects to
+it changes. A loaded value leaves the block RAM in WB now, and goes through the result multiplexer, the forwarding
 multiplexers and the ALU in one cycle. Let the block RAM work in MEM instead, without a new stage:
 - DATA_MEMORY takes in its address, write data and write enable at the end of EX, at the same edge as EX_MEM. The address comes from
   a small adder of its own, ADDER #(.WIDTH(10)) with SrcAE[9:0] and SignImmE[9:0], of which bits 9:2 are used. The write enable is
