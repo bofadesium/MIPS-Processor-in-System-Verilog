@@ -1,0 +1,21 @@
+# Secrets
+.env
+
+# Quartus
+db/
+incremental_db/
+output_files/
+simulation/
+*.qws
+*.bak
+
+# Simulation
+build/
+work/
+transcript
+*.wlf
+*.vcd
+
+# Python
+__pycache__/
+.venv/
