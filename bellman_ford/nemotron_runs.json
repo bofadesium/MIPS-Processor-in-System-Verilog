@@ -1,0 +1,107 @@
+[
+ {
+  "model": "nvidia/Nemotron-3.5-Super-VL",
+  "right": true,
+  "cost_usd": 0.00472,
+  "tries": [
+   {
+    "seconds": 17.4,
+    "failed": 0,
+    "complaint": "",
+    "program": "lw $s0, 0($zero)        # $s0 = n (word 0)\nlw $s1, 128($zero)      # $s1 = m (word 32 at byte 128)\naddi $s2, $zero, 32767  # $s2 = INF\naddi $s3, $zero, 132    # $s3 = links base byte address (word 33)\n\n# initialize dist[1..n] = INF\naddi $t1, $zero, 1      # router r = 1\naddi $t8, $zero, 4      # byte address of dist[r]\ninit_loop:\nsw $s2, 0($t8)          # dist[r] = INF\naddi $t1, $t1, 1        # r++\naddi $t8, $t8, 4        # next word address\nslt $t4, $s0, $t1       # 1 if n < r (finished)\nbeq $t4, $zero, init_loop\nsw $zero, 4($zero)      # dist[1] = 0\n\naddi $s5, $s0, -1       # remaining outer passes = n - 1\nouter_top:\nbeq $s5, $zero, outer_done\naddi $t0, $zero, 0      # link index i = 0\naddi $s6, $zero, 0      # link byte offset = 0\ninner_top:\nslt $t4, $t0, $s1       # continue if i < m\nbeq $t4, $zero, inner_done\nadd $t7, $s3, $s6       # address of this link's \"from\" word\nlw $t1, 0($t7)          # $t1 = from router\nlw $t2, 4($t7)          # $t2 = to router\nlw $t3, 8($t7)          # $t3 = link cost\n\n# compute dist address for \"from\" router = 4 * from\naddi $t8, $zero, 4\naddi $t9, $zero, 1\naddr_from_loop:\nbeq $t9, $t1, addr_from_done\naddi $t8, $t8, 4\naddi $t9, $t9, 1\nbeq $zero, $zero, addr_from_loop\naddr_from_done:\nlw $t5, 0($t8)          # $t5 = dist[from]\n\n# compute dist address for \"to\" router = 4 * to\naddi $t8, $zero, 4\naddi $t9, $zero, 1\naddr_to_loop:\nbeq $t9, $t2, addr_to_done\naddi $t8, $t8, 4\naddi $t9, $t9, 1\nbeq $zero, $zero, addr_to_loop\naddr_to_done:\nlw $t6, 0($t8)          # $t6 = dist[to]\n\nadd $t7, $t5, $t3       # candidate = dist[from] + cost\nslt $t4, $t7, $t6       # 1 if candidate < dist[to]\nbeq $t4, $zero, no_update\nsw $t7, 0($t8)          # dist[to] = candidate\nno_update:\naddi $t0, $t0, 1        # i++\naddi $s6, $s6, 12       # next link offset\nbeq $zero, $zero, inner_top\ninner_done:\naddi $s5, $s5, -1\nbeq $zero, $zero, outer_top\nouter_done:\ndone: beq $zero, $zero, done\n",
+    "cycles": 24387
+   }
+  ]
+ },
+ {
+  "model": "nvidia/Nemotron-3.5-Super-VL",
+  "right": true,
+  "cost_usd": 0.00521,
+  "tries": [
+   {
+    "seconds": 13.2,
+    "failed": 0,
+    "complaint": "",
+    "program": "lw $s0, 0($zero)       # $s0 = n (word 0)\nlw $s1, 128($zero)     # $s1 = m (word 32, byte 128)\naddi $s3, $zero, 32767 # $s3 = INF\naddi $s2, $zero, 1     # $s2 = r = 1\naddi $t6, $zero, 4     # $t6 = byte address of word r\ninit_loop:\nslt $t7, $s0, $s2      # $t7 = (n < r), i.e. r > n\nbne $t7, $zero, init_done\nsw $s3, 0($t6)         # cost[r] = INF\naddi $s2, $s2, 1       # r++\naddi $t6, $t6, 4       # next word byte address\nbeq $zero, $zero, init_loop\ninit_done:\nsw $zero, 4($zero)     # cost[1] = 0\naddi $s4, $s0, -1      # $s4 = n - 1 outer iterations\nouter_check:\nbne $s4, $zero, outer_body\nbeq $zero, $zero, done\nouter_body:\naddi $s5, $zero, 0     # $s5 = link index = 0\naddi $s6, $zero, 132   # $s6 = byte address of word 33 (link 0 from)\ninner_check:\nslt $t7, $s5, $s1      # $t7 = (index < m)\nbeq $t7, $zero, inner_done\nlw $t4, 0($s6)         # $t4 = from\nlw $t5, 4($s6)         # $t5 = to\nlw $t2, 8($s6)         # $t2 = link cost\nadd $t8, $t4, $t4      # $t8 = 2*from\nadd $t8, $t8, $t8      # $t8 = 4*from = byte addr of cost[from]\nlw $t0, 0($t8)         # $t0 = cost[from]\nadd $t3, $t0, $t2      # $t3 = candidate cost\nadd $t9, $t5, $t5      # $t9 = 2*to\nadd $t9, $t9, $t9      # $t9 = 4*to = byte addr of cost[to]\nlw $t1, 0($t9)         # $t1 = cost[to]\nslt $t7, $t3, $t1      # $t7 = (candidate < cost[to])\nbeq $t7, $zero, inner_next\nsw $t3, 0($t9)         # cost[to] = candidate\ninner_next:\naddi $s5, $s5, 1       # index++\naddi $s6, $s6, 12      # next link (3 words = 12 bytes)\nbeq $zero, $zero, inner_check\ninner_done:\naddi $s4, $s4, -1      # one outer iteration done\nbeq $zero, $zero, outer_check\ndone:\nbeq $zero, $zero, done\n",
+    "cycles": 5968
+   }
+  ]
+ },
+ {
+  "model": "nvidia/Nemotron-3.5-Super-VL",
+  "right": true,
+  "cost_usd": 0.00294,
+  "tries": [
+   {
+    "seconds": 9.1,
+    "failed": 0,
+    "complaint": "",
+    "program": "lw $s0, 0($zero)        # $s0 = n\nlw $s1, 128($zero)      # $s1 = m (word 32)\naddi $s2, $zero, 32767  # $s2 = INF\n\n# initialize dist[1..n] = INF, pointer $s3 = byte address 4\naddi $s3, $zero, 4\naddi $t1, $zero, 0\nadd $t1, $t1, $s0       # $t1 = n remaining\ninit_loop:\nsw $s2, 0($s3)\naddi $s3, $s3, 4\naddi $t1, $t1, -1\nbne $t1, $zero, init_loop\nsw $zero, 4($zero)      # dist[1] = 0\n\n# outer repetitions = n-1\naddi $s5, $s0, -1\nouter:\nbeq $s5, $zero, done\n# inner over all links: pointer $s6 starts at word 33 = byte 132, count $t2 = m\naddi $s6, $zero, 132\nadd $t2, $t2, $zero\nadd $t2, $t2, $s1       # $t2 = m remaining\ninner:\nbeq $t2, $zero, inner_done\nlw $t0, 0($s6)          # from\nlw $t1, 4($s6)          # to\nlw $t3, 8($s6)          # cost\n# address of dist[from] = 4*from\nadd $t4, $t0, $t0\nadd $t4, $t4, $t4\nlw $t5, 0($t4)          # dist[from]\nadd $t7, $t5, $t3       # candidate\n# address of dist[to] = 4*to\nadd $t6, $t1, $t1\nadd $t6, $t6, $t6\nlw $t8, 0($t6)          # dist[to]\nslt $t9, $t7, $t8       # candidate < dist[to] ?\nbeq $t9, $zero, skip_store\nsw $t7, 0($t6)\nskip_store:\naddi $s6, $s6, 12\naddi $t2, $t2, -1\nbne $t2, $zero, inner\ninner_done:\naddi $s5, $s5, -1\nbne $s5, $zero, outer\ndone: beq $zero, $zero, done\n",
+    "cycles": 5629
+   }
+  ]
+ },
+ {
+  "model": "nvidia/Nemotron-3.5-Super-VL",
+  "right": true,
+  "cost_usd": 0.00539,
+  "tries": [
+   {
+    "seconds": 18.1,
+    "failed": 0,
+    "complaint": "",
+    "program": "lw $s0, 0($zero)           # $s0 = n (word 0)\naddi $t3, $zero, 32767     # $t3 = INF\nadd $t1, $zero, $zero      # $t1 = 0\nsw $t1, 4($zero)           # dist[1] = 0  (word 1, byte 4)\naddi $t1, $zero, 8         # byte ptr for word 2\naddi $t2, $zero, 2         # r = 2\naddi $t9, $s0, 1           # $t9 = n+1 (sentinel)\ninit_loop:\nbeq $t2, $t9, init_done\nsw $t3, 0($t1)             # dist[r] = INF\naddi $t1, $t1, 4           # next word byte address\naddi $t2, $t2, 1           # r++\nbeq $zero, $zero, init_loop\ninit_done:\nlw $s1, 128($zero)         # $s1 = m (word 32, byte 128)\naddi $s2, $zero, 1         # iteration = 1\naddi $t9, $s0, -1          # $t9 = n-1\nouter:\nslt $t6, $t9, $s2          # exit if iter > n-1\nbne $t6, $zero, donebf\naddi $s3, $zero, 0         # link index j = 0\naddi $s4, $zero, 132       # byte ptr to first link (word 33)\ninner:\nbeq $s3, $s1, inner_done\nlw $t0, 0($s4)             # $t0 = from\nlw $t1, 4($s4)             # $t1 = to\nlw $t2, 8($s4)             # $t2 = cost\nadd $t7, $t0, $t0          # 2*from\nadd $t7, $t7, $t7          # 4*from  (byte address of dist[from])\nlw $t3, 0($t7)             # $t3 = dist[from]\nadd $t8, $t1, $t1          # 2*to\nadd $t8, $t8, $t8          # 4*to    (byte address of dist[to])\nlw $t4, 0($t8)             # $t4 = dist[to]\nadd $t5, $t3, $t2          # $t5 = dist[from] + cost\nslt $t6, $t5, $t4          # $t6 = 1 if candidate < dist[to]\nbeq $t6, $zero, skip\nsw $t5, 0($t8)             # dist[to] = candidate\nskip:\naddi $s4, $s4, 12          # next link (3 words * 4 bytes)\naddi $s3, $s3, 1           # j++\nbeq $zero, $zero, inner\ninner_done:\naddi $s2, $s2, 1           # iteration++\nbeq $zero, $zero, outer\ndonebf:\ndone: beq $zero, $zero, done\n",
+    "cycles": 5238
+   }
+  ]
+ },
+ {
+  "model": "nvidia/Nemotron-3.5-Super-VL",
+  "right": false,
+  "cost_usd": 0.02158,
+  "tries": [
+   {
+    "seconds": 18.8,
+    "failed": 300,
+    "complaint": "300 of 300 networks give a wrong result. The smallest one of them has n = 2, m = 0, links in this order: none.\nThe program had not ended after 200000 clock cycles.",
+    "program": "# Bellman-Ford for router 1 on a restricted MIPS processor.\n# Memory:\n#   word 0      n (number of routers)\n#   words 1..n  distances from router 1\n#   word 32     m (number of links)\n#   words 33+   link triples: from, to, cost\n\n# Load n and m.\naddi $s0, $zero, 0\nlw   $s0, 0($zero)        # $s0 = n\naddi $s1, $zero, 0\nlw   $s1, 32($zero)       # $s1 = m\n\n# Initialize distances: router 1 = 0, routers 2..n = 32767.\naddi $t8, $zero, 32767    # $t8 = infinity\naddi $s2, $zero, 1        # $s2 = current router\naddi $t9, $zero, 4        # $t9 = address of dist[current router]\ninit:\naddi $t7, $zero, 32767    # default distance = infinity\naddi $t5, $zero, 1\nbeq  $s2, $t5, setzero    # if current router is 1, distance is 0\nstore:\nsw   $t7, 0($t9)\naddi $s2, $s2, 1\naddi $t9, $t9, 4\nslt  $t5, $s0, $s2        # $t5 = 1 if n < current router\nbeq  $t5, $zero, init     # continue while current router <= n\nsetzero:\naddi $t7, $zero, 0\nbeq  $zero, $zero, store\n\n# Outer loop: repeat n - 1 times. $s2 starts at n and counts down.\naddi $s2, $s0, 0\nouter:\naddi $s2, $s2, -1\nbeq  $s2, $zero, done\n\n# Inner loop: process all m links.\naddi $s3, $s1, 1          # $s3 = remaining links plus one\naddi $s4, $zero, 132      # $s4 = byte address of first link (word 33)\nedge:\naddi $s3, $s3, -1\nbeq  $s3, $zero, outerdone\n\n# Load this link: from, to, cost.\nlw   $t5, 0($s4)          # $t5 = link.from\nlw   $t6, 4($s4)          # $t6 = link.to\nlw   $t7, 8($s4)          # $t7 = link.cost\n\n# Find address of dist[from].\naddi $t0, $zero, 4        # address of dist[1]\naddi $t9, $zero, 1        # router number for $t0\nscanfrom:\nlw   $t1, 0($t0)          # $t1 = dist[from]\nbeq  $t9, $t5, gotfrom\naddi $t0, $t0, 4\naddi $t9, $t9, 1\nbne  $t9, $t5, scanfrom\ngotfrom:\n\n# Find address of dist[to].\naddi $t2, $zero, 4        # address of dist[1]\naddi $t9, $zero, 1\nscanto:\nlw   $t3, 0($t2)          # $t3 = dist[to]\nbeq  $t9, $t6, gotto\naddi $t2, $t2, 4\naddi $t9, $t9, 1\nbne  $t9, $t6, scanto\ngotto:\n\n# Relax: if dist[from] + cost < dist[to], update dist[to].\nadd  $t4, $t1, $t7        # $t4 = dist[from] + link cost\nslt  $t8, $t4, $t3        # $t8 = 1 if improvement\nbeq  $t8, $zero, skipedge\nsw   $t4, 0($t2)\nskipedge:\n\naddi $s4, $s4, 12         # advance to next link\nbne  $s3, $zero, edge\n\nouterdone:\nbne  $s2, $zero, outer\n\ndone:\nbeq  $zero, $zero, done\n",
+    "cycles": 200000
+   },
+   {
+    "seconds": 6.5,
+    "failed": null,
+    "complaint": "The program doesn't assemble. line 56: beq  $t1, $t6, gotto: 'gotto'",
+    "program": "",
+    "cycles": null
+   },
+   {
+    "seconds": 2.3,
+    "failed": null,
+    "complaint": "The program doesn't assemble. line 56: beq  $t1, $t6, gotto: 'gotto'",
+    "program": "",
+    "cycles": null
+   },
+   {
+    "seconds": 11.8,
+    "failed": null,
+    "complaint": "The program doesn't assemble. line 56: beq  $t1, $t6, gotto: 'gotto'",
+    "program": "",
+    "cycles": null
+   },
+   {
+    "seconds": 3.4,
+    "failed": 300,
+    "complaint": "300 of 300 networks give a wrong result. The smallest one of them has n = 2, m = 0, links in this order: none.\nThe program had not ended after 200000 clock cycles.",
+    "program": "# Bellman-Ford from router 1.\n# word 0 = n; words 1..n = distances; word 32 = m; words 33+ = links (from,to,cost)\n\naddi $s0, $zero, 0\nlw   $s0, 0($zero)        # $s0 = n\naddi $s1, $zero, 0\nlw   $s1, 32($zero)       # $s1 = m\n\n# initialize all distances to 32767\naddi $t8, $zero, 32767    # infinity\naddi $s2, $zero, 1        # router index\naddi $t9, $zero, 4        # byte address of dist[router]\ninit:\nsw   $t8, 0($t9)\naddi $s2, $s2, 1\naddi $t9, $t9, 4\nslt  $t5, $s0, $s2        # 1 if n < router\nbeq  $t5, $zero, init\n# set dist[1] = 0\naddi $t7, $zero, 0\nsw   $t7, 4($zero)\n\n# outer loop n-1 times; $s2 counts from n-1 down to 0\naddi $s2, $s0, -1\nouter:\nbeq  $s2, $zero, outerdone\n\n# inner loop over m links\naddi $s3, $s1, 0          # remaining links\naddi $s4, $zero, 132      # byte address of first link (word 33)\nedge:\nbeq  $s3, $zero, outerdone\naddi $s3, $s3, -1\n\nlw   $t5, 0($s4)          # from\nlw   $t6, 4($s4)          # to\nlw   $t7, 8($s4)          # cost\n\n# address of dist[from]\naddi $t0, $zero, 4\naddi $t1, $zero, 1\nscanf:\nlw   $t2, 0($t0)\nbeq  $t1, $t5, gotf\naddi $t0, $t0, 4\naddi $t1, $t1, 1\nbne  $t1, $t5, scanf\ngotf:\nlw   $t2, 0($t0)          # dist[from]\n\n# address of dist[to]\naddi $t3, $zero, 4\naddi $t1, $zero, 1\nscant:\nlw   $t4, 0($t3)\nbeq  $t1, $t6, getto\naddi $t3, $t3, 4\naddi $t1, $t1, 1\nbne  $t1, $t6, scant\ngetto:\n\nadd  $t2, $t2, $t7        # candidate\nslt  $t8, $t2, $t4        # improve?\nbeq  $t8, $zero, skip\nsw   $t2, 0($t3)\nskip:\n\naddi $s4, $s4, 12\nbne  $s3, $zero, edge\n\nouterdone:\naddi $s2, $s2, -1\nbne  $s2, $zero, outer\n\ndone:\nbeq  $zero, $zero, done\n",
+    "cycles": 200000
+   },
+   {
+    "seconds": 8.7,
+    "failed": 300,
+    "complaint": "300 of 300 networks give a wrong result. The smallest one of them has n = 2, m = 0, links in this order: none.\nThe program had not ended after 200000 clock cycles.",
+    "program": "addi $s0, $zero, 0\nlw   $s0, 0($zero)        # $s0 = n\naddi $s1, $zero, 0\nlw   $s1, 32($zero)       # $s1 = m\n\n# init distances: all 32767\naddi $t8, $zero, 32767\naddi $s2, $zero, 1        # router r\naddi $t9, $zero, 4        # &dist[r]\ninit:\nsw   $t8, 0($t9)\naddi $s2, $s2, 1\naddi $t9, $t9, 4\nslt  $t5, $s0, $s2        # 1 if n < r\nbeq  $t5, $zero, init\n# dist[1] = 0\naddi $t7, $zero, 0\nsw   $t7, 4($zero)\n\n# outer: n-1 iterations\naddi $s2, $s0, -1\nouter:\nbeq  $s2, $zero, done\n\n# inner: over m links\naddi $s3, $s1, 0          # links left\naddi $s4, $zero, 132      # &link[0].from\nedge:\nbeq  $s3, $zero, outeradv\naddi $s3, $s3, -1\n\nlw   $t5, 0($s4)          # from\nlw   $t6, 4($s4)          # to\nlw   $t7, 8($s4)          # cost\n\n# &dist[from] -> $t0\naddi $t0, $zero, 4\naddi $t1, $zero, 1\nfndf:\nlw   $t2, 0($t0)\nbeq  $t1, $t5, havef\naddi $t0, $t0, 4\naddi $t1, $t1, 1\nbne  $t1, $t5, fndf\nhavef:\nlw   $t2, 0($t0)          # dist[from]\n\n# &dist[to] -> $t3\naddi $t3, $zero, 4\naddi $t1, $zero, 1\nfndt:\nlw   $t4, 0($t3)\nbeq  $t1, $t6, haved\naddi $t3, $t3, 4\naddi $t1, $t1, 1\nbne  $t1, $t6, fndt\nhaved:\n\nadd  $t2, $t2, $t7        # candidate\nslt  $t8, $t2, $t4        # improve?\nbeq  $t8, $zero, noswap\nsw   $t2, 0($t3)\nnoswap:\n\naddi $s4, $s4, 12\nbne  $s3, $zero, edge\n\nouteradv:\naddi $s2, $s2, -1\nbne  $s2, $zero, outer\n\ndone:\nbeq  $zero, $zero, done\n",
+    "cycles": 200000
+   }
+  ]
+ }
+]

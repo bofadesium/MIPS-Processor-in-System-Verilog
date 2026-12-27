@@ -1,0 +1,5 @@
+{
+  "name": "routing",
+  "mounts": {"std": "lib", "native": "lib/native"},
+  "native-extensions": ["nat"]
+}

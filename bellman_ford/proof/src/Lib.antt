@@ -1,0 +1,5 @@
+-- Bellman-Ford, with a proof that it finds the cheapest routes. Contract says what is right, Model is the algorithm, and
+-- Proof shows that the algorithm meets the contract for every network.
+pub mod Contract
+pub mod Model
+pub mod Proof
