@@ -1,7 +1,7 @@
 // 256 words of dual-port block RAM. Port A belongs to the processor. Port B
 // belongs to the switches (loading) and the 7-segment viewer (reading).
-// Reads are clocked, so port A's output register is the ReadDataW half of the
-// MEM/WB pipeline register.
+// Reads are clocked. Port A takes in the address together with the EX/MEM
+// register, so a loaded value is there in the MEM stage.
 module DATA_MEMORY #(parameter INIT_FILE = "")
 (
 	input  logic        clock,

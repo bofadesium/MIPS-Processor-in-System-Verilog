@@ -1,25 +1,25 @@
-// MEM/WB pipeline register. ReadDataW is in DATA_MEMORY's output register.
+// MEM/WB pipeline register. The result is formed in MEM and registered here.
 module MEM_WB
 (
 	input  logic        clock, reset,
 
-	input  logic        RegWriteM, MemtoRegM,
-	input  logic [31:0] ALUOutM,
+	input  logic        RegWriteM,
+	input  logic [31:0] ResultM,
 	input  logic [4:0]  WriteRegM,
 
-	output logic        RegWriteW, MemtoRegW,
-	output logic [31:0] ALUOutW,
+	output logic        RegWriteW,
+	output logic [31:0] ResultW,
 	output logic [4:0]  WriteRegW
 );
 
 	always_ff @(posedge clock)
 	begin
 		if(reset)
-			{RegWriteW, MemtoRegW} <= '0;
+			RegWriteW <= 1'b0;
 		else
-			{RegWriteW, MemtoRegW} <= {RegWriteM, MemtoRegM};
+			RegWriteW <= RegWriteM;
 
-		ALUOutW   <= ALUOutM;
+		ResultW   <= ResultM;
 		WriteRegW <= WriteRegM;
 	end
 

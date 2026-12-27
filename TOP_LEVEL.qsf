@@ -53,8 +53,8 @@ set_global_assignment -name POWER_BOARD_THERMAL_MODEL "NONE (CONSERVATIVE)"
 set_global_assignment -name RESERVE_ALL_UNUSED_PINS_WEAK_PULLUP "AS INPUT TRI-STATED"
 
 # Processor clock: 50 MHz * PLL_MULTIPLY / PLL_DIVIDE
-set_parameter -name PLL_MULTIPLY 1
-set_parameter -name PLL_DIVIDE 1
+set_parameter -name PLL_MULTIPLY 29
+set_parameter -name PLL_DIVIDE 10
 
 set_global_assignment -name SDC_FILE TOP_LEVEL.sdc
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/ADDER.sv
@@ -306,7 +306,7 @@ set_global_assignment -name PARTITION_FITTER_PRESERVATION_LEVEL PLACEMENT_AND_RO
 set_global_assignment -name PARTITION_COLOR 16764057 -section_id Top
 set_instance_assignment -name PARTITION_HIERARCHY root_partition -to | -section_id Top
 
-# chosen by Nemotron with tools/optimize_clock.py: 86.7 to 104.8 MHz
+# chosen by Nemotron with tools/optimize_clock.py
 set_global_assignment -name OPTIMIZATION_MODE "AGGRESSIVE PERFORMANCE"
 set_global_assignment -name PHYSICAL_SYNTHESIS_COMBO_LOGIC ON
 set_global_assignment -name PHYSICAL_SYNTHESIS_REGISTER_DUPLICATION ON

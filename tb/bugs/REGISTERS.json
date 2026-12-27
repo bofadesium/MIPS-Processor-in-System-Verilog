@@ -1,58 +1,58 @@
 [
  {
   "number": 1,
-  "name": "reset loop misses register 31",
-  "old": "\t\tif(reset)\n\t\t\tfor(int i = 0; i < 32; i++)\n\t\t\t\tregister[i] <= 32'd0;\n",
-  "new": "\t\tif(reset)\n\t\t\tfor(int i = 0; i < 31; i++)\n\t\t\t\tregister[i] <= 32'd0;\n",
+  "name": "register file write enable only targets x0",
+  "old": "\t\tif(register_write && write_register != 5'd0)\n",
+  "new": "\t\tif(register_write && write_register == 5'd0)\n",
   "result": "caught"
  },
  {
   "number": 2,
-  "name": "only zero register is writable",
-  "old": "\t\telse if(register_write && write_register != 5'd0)\n\t\t\tregister[write_register] <= write_data;\n",
-  "new": "\t\telse if(register_write && write_register == 5'd0)\n\t\t\tregister[write_register] <= write_data;\n",
+  "name": "bypass one matches when registers differ",
+  "old": "\tassign bypass_one = register_write && write_register != 5'd0 && write_register == read_register_one;\n",
+  "new": "\tassign bypass_one = register_write && write_register != 5'd0 && write_register != read_register_one;\n",
   "result": "caught"
  },
  {
   "number": 3,
-  "name": "bypass one compares wrong read register",
-  "old": "\tassign bypass_one = register_write && write_register != 5'd0 && write_register == read_register_one;\n",
-  "new": "\tassign bypass_one = register_write && write_register != 5'd0 && write_register == read_register_two;\n",
+  "name": "bypass two matches when registers differ",
+  "old": "\tassign bypass_two = register_write && write_register != 5'd0 && write_register == read_register_two;\n",
+  "new": "\tassign bypass_two = register_write && write_register != 5'd0 && write_register != read_register_two;\n",
   "result": "caught"
  },
  {
   "number": 4,
-  "name": "read data one mux uses wrong bypass select",
-  "old": "\tassign read_data_one = bypass_one ? write_data : register[read_register_one];\n",
-  "new": "\tassign read_data_one = bypass_two ? write_data : register[read_register_one];\n",
+  "name": "initialization leaves register 31 uninitialized",
+  "old": "\t\tfor(int i = 0; i < 32; i++)\n",
+  "new": "\t\tfor(int i = 0; i < 31; i++)\n",
   "result": "caught"
  },
  {
   "number": 5,
-  "name": "read data two reads wrong register index",
-  "old": "\tassign read_data_two = bypass_two ? write_data : register[read_register_two];\n",
-  "new": "\tassign read_data_two = bypass_two ? write_data : register[read_register_one];\n",
+  "name": "read data outputs swapped",
+  "old": "\tassign read_data_one = bypass_one ? write_data : register[read_register_one];\n\tassign read_data_two = bypass_two ? write_data : register[read_register_two];\n",
+  "new": "\tassign read_data_one = bypass_two ? write_data : register[read_register_two];\n\tassign read_data_two = bypass_one ? write_data : register[read_register_one];\n",
   "result": "caught"
  },
  {
   "number": 6,
-  "name": "register file clocked on negative edge",
+  "name": "register write clocked on falling edge",
   "old": "\talways_ff @(posedge clock)\n",
   "new": "\talways_ff @(negedge clock)\n",
   "result": "caught"
  },
  {
   "number": 7,
-  "name": "reset polarity inverted",
-  "old": "\t\tif(reset)\n",
-  "new": "\t\tif(!reset)\n",
+  "name": "register write active when write enable is deasserted",
+  "old": "\t\tif(register_write && write_register != 5'd0)\n",
+  "new": "\t\tif(!register_write && write_register != 5'd0)\n",
   "result": "caught"
  },
  {
   "number": 8,
-  "name": "write happens even when register_write is low",
-  "old": "\t\telse if(register_write && write_register != 5'd0)\n\t\t\tregister[write_register] <= write_data;\n",
-  "new": "\t\telse if(write_register != 5'd0)\n\t\t\tregister[write_register] <= write_data;\n",
+  "name": "write destination uses wrong register field",
+  "old": "\t\t\tregister[write_register] <= write_data;\n",
+  "new": "\t\t\tregister[read_register_one] <= write_data;\n",
   "result": "caught"
  }
 ]

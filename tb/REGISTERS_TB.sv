@@ -2,7 +2,7 @@
 module REGISTERS_TB;
 	`include "tb/check.svh"
 
-	logic        clock = 0, reset, register_write;
+	logic        clock = 0, register_write;
 	logic [4:0]  read_register_one, read_register_two, write_register;
 	logic [31:0] write_data, read_data_one, read_data_two;
 	logic [31:0] model [0:31];
@@ -20,17 +20,13 @@ module REGISTERS_TB;
 	initial
 	begin
 		register_write = 0; write_register = 0; write_data = 0; read_register_one = 0; read_register_two = 0;
-		reset = 1;
-		@(negedge clock);
-		reset = 0;
 		for(int i = 0; i < 32; i++)
 		begin
 			model[i] = 0;
 			read_register_one = i; read_register_two = 31 - i;
-			#1 `CHECK(read_data_one, 32'd0, "after reset")
-			`CHECK(read_data_two, 32'd0, "after reset")
+			#1 `CHECK(read_data_one, 32'd0, "initially zero")
+			`CHECK(read_data_two, 32'd0, "initially zero")
 		end
-		@(negedge clock);
 
 		for(int i = 0; i < 5000; i++)
 		begin
@@ -42,13 +38,14 @@ module REGISTERS_TB;
 			`CHECK(read_data_two, expected(read_register_two), "port two")
 			@(posedge clock);
 			if(register_write && write_register != 0) model[write_register] = write_data;
+			#1;
+			// without the bypass: the value must be stored since the rising edge
+			register_write = 0; read_register_one = write_register;
+			#1 `CHECK(read_data_one, model[write_register], "stored value")
 			@(negedge clock);
+			#1; // the inputs change after the falling edge, so a write there comes too late
 		end
 
-		register_write = 0; reset = 1;
-		@(negedge clock);
-		read_register_one = 9;
-		#1 `CHECK(read_data_one, 32'd0, "second reset")
 		`FINISH
 	end
 endmodule

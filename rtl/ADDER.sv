@@ -1,8 +1,8 @@
-// Used for PC + 4 and for the branch target.
-module ADDER
+// Used for PC + 4, the branch target and the data memory address.
+module ADDER #(parameter WIDTH = 32)
 (
-	input  logic [31:0] a, b,
-	output logic [31:0] sum
+	input  logic [WIDTH-1:0] a, b,
+	output logic [WIDTH-1:0] sum
 );
 
 	assign sum = a + b;

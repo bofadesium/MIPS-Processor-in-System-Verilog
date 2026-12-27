@@ -1,58 +1,58 @@
 [
  {
   "number": 1,
-  "name": "sampling on wrong clock edge",
+  "name": "wrong clock edge: negedge instead of posedge",
   "old": "\talways_ff @(posedge clock)\n",
   "new": "\talways_ff @(negedge clock)\n",
   "result": "caught"
  },
  {
   "number": 2,
-  "name": "flush requires reset too to clear Valid",
-  "old": "\t\tif(reset || flush)\n",
-  "new": "\t\tif(reset && flush)\n",
+  "name": "PCPlus4 and Instr swapped in data path",
+  "old": "\t\t\tPCPlus4D <= PCPlus4F;\n\t\t\tInstrD   <= InstrF;\n",
+  "new": "\t\t\tPCPlus4D <= InstrF;\n\t\t\tInstrD   <= PCPlus4F;\n",
   "result": "caught"
  },
  {
   "number": 3,
-  "name": "Valid set unconditionally when not reset",
-  "old": "\t\telse if(enable)\n\t\t\tValidD <= 1'b1;\n",
-  "new": "\t\telse\n\t\t\tValidD <= 1'b1;\n",
+  "name": "reset polarity inverted: !reset instead of reset",
+  "old": "\t\tif(reset || flush)\n",
+  "new": "\t\tif(!reset || flush)\n",
   "result": "caught"
  },
  {
   "number": 4,
-  "name": "PC register updates when disabled",
-  "old": "\t\tif(enable)\n\t\t\tPCPlus4D <= PCPlus4F;\n",
-  "new": "\t\tif(!enable)\n\t\t\tPCPlus4D <= PCPlus4F;\n",
+  "name": "flush loses priority to enable on ValidD",
+  "old": "\t\tif(reset || flush)\n\t\t\tValidD <= 1'b0;\n\t\telse if(enable)\n\t\t\tValidD <= ValidF;\n",
+  "new": "\t\tif(enable)\n\t\t\tValidD <= ValidF;\n\t\telse if(reset || flush)\n\t\t\tValidD <= 1'b0;\n",
   "result": "caught"
  },
  {
   "number": 5,
-  "name": "PC loses bit 0 via truncated slice",
-  "old": "\t\t\tPCPlus4D <= PCPlus4F;\n",
-  "new": "\t\t\tPCPlus4D <= PCPlus4F[31:1];\n",
+  "name": "ValidD updated without enable gating",
+  "old": "\t\tif(reset || flush)\n\t\t\tValidD <= 1'b0;\n\t\telse if(enable)\n\t\t\tValidD <= ValidF;\n",
+  "new": "\t\tif(reset || flush)\n\t\t\tValidD <= 1'b0;\n\t\telse\n\t\t\tValidD <= ValidF;\n",
   "result": "caught"
  },
  {
   "number": 6,
-  "name": "reset polarity inverted for Valid",
-  "old": "\t\tif(reset || flush)\n\t\t\tValidD <= 1'b0;\n",
-  "new": "\t\tif(!reset || flush)\n\t\t\tValidD <= 1'b0;\n",
-  "result": "caught"
- },
- {
-  "number": 7,
-  "name": "Valid forced high on reset or flush",
+  "name": "reset sets ValidD to 1 instead of 0",
   "old": "\t\t\tValidD <= 1'b0;\n",
   "new": "\t\t\tValidD <= 1'b1;\n",
   "result": "caught"
  },
  {
+  "number": 7,
+  "name": "reset and flush combined with AND instead of OR",
+  "old": "\t\tif(reset || flush)\n",
+  "new": "\t\tif(reset && flush)\n",
+  "result": "caught"
+ },
+ {
   "number": 8,
-  "name": "enable ignored for Valid clear path",
-  "old": "\t\tif(reset || flush)\n\t\t\tValidD <= 1'b0;\n\t\telse if(enable)\n\t\t\tValidD <= 1'b1;\n",
-  "new": "\t\tif(reset || flush)\n\t\t\tValidD <= 1'b1;\n\t\telse if(enable)\n\t\t\tValidD <= 1'b0;\n",
+  "name": "data registers updated every cycle, enable ignored",
+  "old": "\t\tif(enable)\n\t\tbegin\n\t\t\tPCPlus4D <= PCPlus4F;\n\t\t\tInstrD   <= InstrF;\n\t\tend\n",
+  "new": "\t\tbegin\n\t\t\tPCPlus4D <= PCPlus4F;\n\t\t\tInstrD   <= InstrF;\n\t\tend\n",
   "result": "caught"
  }
 ]
