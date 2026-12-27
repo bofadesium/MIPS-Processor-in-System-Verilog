@@ -1,0 +1,51 @@
+[
+ {
+  "number": 1,
+  "name": "clock edge inverted (negedge instead of posedge)",
+  "old": "\talways_ff @(posedge clock)\n",
+  "new": "\talways_ff @(negedge clock)\n",
+  "result": "caught"
+ },
+ {
+  "number": 2,
+  "name": "reset polarity inverted (!reset instead of reset)",
+  "old": "\t\tif(reset)\n",
+  "new": "\t\tif(!reset)\n",
+  "result": "caught"
+ },
+ {
+  "number": 3,
+  "name": "ResultM and WriteRegM swapped",
+  "old": "\t\tResultW   <= ResultM;\n\t\tWriteRegW <= WriteRegM;\n",
+  "new": "\t\tResultW   <= WriteRegM;\n\t\tWriteRegW <= ResultM;\n",
+  "result": "caught"
+ },
+ {
+  "number": 4,
+  "name": "WriteReg truncated to 4 bits (one bit too few)",
+  "old": "\t\tWriteRegW <= WriteRegM;\n",
+  "new": "\t\tWriteRegW <= WriteRegM[3:0];\n",
+  "result": "caught"
+ },
+ {
+  "number": 5,
+  "name": "reset value for RegWrite wrong (1 instead of 0)",
+  "old": "\t\t\tRegWriteW <= 1'b0;\n",
+  "new": "\t\t\tRegWriteW <= 1'b1;\n",
+  "result": "caught"
+ },
+ {
+  "number": 6,
+  "name": "RegWrite data inverted (~RegWriteM)",
+  "old": "\t\t\tRegWriteW <= RegWriteM;\n",
+  "new": "\t\t\tRegWriteW <= ~RegWriteM;\n",
+  "result": "caught"
+ },
+ {
+  "number": 8,
+  "name": "reset ignored because data assignment comes last",
+  "old": "\t\tif(reset)\n\t\t\tRegWriteW <= 1'b0;\n\t\telse\n\t\t\tRegWriteW <= RegWriteM;\n",
+  "new": "\t\tif(reset)\n\t\t\tRegWriteW <= 1'b0;\n\t\tRegWriteW <= RegWriteM;\n",
+  "result": "caught"
+ }
+]

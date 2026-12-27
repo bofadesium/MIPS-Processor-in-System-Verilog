@@ -17,8 +17,9 @@ module SYNCHRONIZER_TB;
 			@(posedge clock);
 			two_ago = one_ago;
 			one_ago = async_signal;
+			#1 if(i > 1) `CHECK(sync_signal, two_ago, "right after the rising edge")
 			@(negedge clock);
-			if(i > 1) `CHECK(sync_signal, two_ago, "two clocks later")
+			#1 if(i > 1) `CHECK(sync_signal, two_ago, "two clocks later")
 		end
 		`FINISH
 	end

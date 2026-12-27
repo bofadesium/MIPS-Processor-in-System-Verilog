@@ -1,0 +1,58 @@
+[
+ {
+  "number": 1,
+  "name": "RUNNING state checks wrong halted polarity, so it never advances when halted is asserted",
+  "old": "\t\t\t\tRUNNING:\n\t\t\t\t\tif(halted)\n\t\t\t\t\t\tstate <= READ_COUNT;\n",
+  "new": "\t\t\t\tRUNNING:\n\t\t\t\t\tif(~halted)\n\t\t\t\t\t\tstate <= READ_COUNT;\n",
+  "result": "caught"
+ },
+ {
+  "number": 2,
+  "name": "READ_COUNT captures the wrong byte field of memory_data for the count",
+  "old": "\t\t\t\t\tcount <= memory_data[7:0];\n",
+  "new": "\t\t\t\t\tcount <= memory_data[15:8];\n",
+  "result": "caught"
+ },
+ {
+  "number": 3,
+  "name": "memory_address select condition is inverted, driving index outside SHOW",
+  "old": "\tassign memory_address = (state == SHOW) ? index : 8'd0;\n",
+  "new": "\tassign memory_address = (state != SHOW) ? index : 8'd0;\n",
+  "result": "caught"
+ },
+ {
+  "number": 4,
+  "name": "valid reset value is asserted instead of deasserted",
+  "old": "\t\t\tvalid <= 1'b0;\n",
+  "new": "\t\t\tvalid <= 1'b1;\n",
+  "result": "caught"
+ },
+ {
+  "number": 5,
+  "name": "index reset value is 0 instead of 1, making the first index invalid",
+  "old": "\t\t\tindex <= 8'd1;\n",
+  "new": "\t\t\tindex <= 8'd0;\n",
+  "result": "caught"
+ },
+ {
+  "number": 6,
+  "name": "next wraps index to 0 instead of 1 at the end of the list",
+  "old": "\t\t\t\t\tif(next)\n\t\t\t\t\t\tindex <= (index == count) ? 8'd1 : index + 8'd1;\n",
+  "new": "\t\t\t\t\tif(next)\n\t\t\t\t\t\tindex <= (index == count) ? 8'd0 : index + 8'd1;\n",
+  "result": "caught"
+ },
+ {
+  "number": 7,
+  "name": "back sticks at index 1 instead of wrapping to count at the beginning",
+  "old": "\t\t\t\t\telse if(back)\n\t\t\t\t\t\tindex <= (index == 8'd1) ? count : index - 8'd1;\n",
+  "new": "\t\t\t\t\telse if(back)\n\t\t\t\t\t\tindex <= (index == 8'd1) ? 8'd1 : index - 8'd1;\n",
+  "result": "caught"
+ },
+ {
+  "number": 8,
+  "name": "valid is asserted when count is zero instead of when it is nonzero",
+  "old": "\t\t\t\t\tvalid <= (count != 8'd0);\n",
+  "new": "\t\t\t\t\tvalid <= (count == 8'd0);\n",
+  "result": "caught"
+ }
+]

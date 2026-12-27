@@ -31,7 +31,7 @@ REPAIRS = 3
 SAME = 0.01  # differences below 1% can be chance
 PROTECTED = {f"tb/{name}_TB.sv" for name in WHOLE} | {"tb/check.svh"}
 SETTINGS = {"OPTIMIZATION_MODE", "OPTIMIZATION_TECHNIQUE", "PHYSICAL_SYNTHESIS_COMBO_LOGIC", "PHYSICAL_SYNTHESIS_REGISTER_DUPLICATION",
-            "PHYSICAL_SYNTHESIS_REGISTER_RETIMING", "PHYSICAL_SYNTHESIS_EFFORT", "FITTER_EFFORT", "ROUTER_TIMING_OPTIMIZATION_LEVEL",
+            "PHYSICAL_SYNTHESIS_REGISTER_RETIMING", "PHYSICAL_SYNTHESIS_EFFORT", "ROUTER_TIMING_OPTIMIZATION_LEVEL",
             "PLACEMENT_EFFORT_MULTIPLIER", "ROUTER_EFFORT_MULTIPLIER", "ALLOW_ANY_RAM_SIZE_FOR_RECOGNITION", "MUX_RESTRUCTURE",
             "AUTO_CARRY_CHAINS", "SYNTH_TIMING_DRIVEN_SYNTHESIS", "FITTER_AGGRESSIVE_ROUTABILITY_OPTIMIZATION"}
 
@@ -182,8 +182,8 @@ def files_of(root):
 
 
 class Optimizer:
-    def __init__(self, model, hint):
-        self.model, self.hint = model, hint
+    def __init__(self, model, hints):
+        self.model, self.hints = model, hints
         self.log = []
         self.best = None
 
@@ -193,48 +193,64 @@ class Optimizer:
         lines = [f"- {entry['summary'][:500]} Result: {entry['outcome']}" for entry in self.log[-12:]]
         return "# Tried before, newest last\n" + "\n".join(lines) + "\n"
 
-    def prompt(self, focus):
+    def prompt(self, focus, hint):
         version = self.best
         result = version.results[SEEDS[0]]
         text = PROMPT.format(files=files_of(version.root), protected=", ".join(sorted(PROTECTED)), fmax=version.fmax, period=1000 / version.fmax,
                              paths="\n".join("- " + line for line in groups(result, 14)), detail=result["slowest_path"], cycles=version.cycles, too_slow=version.too_slow,
                              history=self.history(), focus=focus, how=HOW_TO_EDIT, settings=", ".join(sorted(SETTINGS)))
-        return text + (f"\n\nA hint from the engineer: {self.hint}" if self.hint else "")
+        return text + (f"\n\n# Advice from the engineer\n{hint}" if hint else "")
 
-    def candidate(self, name, focus):
+    def advice(self, number):
+        """What to look at. With hints, each change of a round gets the next one."""
+        if self.hints:
+            return "Do what the engineer advises at the end.", self.hints[number % len(self.hints)]
+        return FOCUS[number % len(FOCUS)], ""
+
+    def candidate(self, name, focus, hint):
         """One change by Nemotron, with a few chances to repair it. Returns (version or None, log entry)."""
-        messages = [{"role": "user", "content": self.prompt(focus)}]
+        messages = [{"role": "user", "content": self.prompt(focus, hint)}]
         entry = {"name": name, "summary": "", "tries": 0, "outcome": ""}
         problem = ""
         root = copy_project(self.best.root, WORK / name)
         for attempt in range(1 + REPAIRS):
             reply = self.model.ask(messages)
+            if len(messages) > 1 and reply.text.strip() == messages[-2]["content"].strip():
+                break  # the same answer again: more tries don't help
             (WORK / f"{name}_answer_{attempt + 1}.txt").write_text(reply.text)
             entry["tries"] = attempt + 1
             if not entry["summary"]:
                 entry["summary"] = " ".join(re.split(r"<edit |<file |<setting>|```", reply.text)[0].split())
+            # an option that isn't allowed is left out, because the change to the circuit can still be good
             settings = [setting.strip() for setting in re.findall(r"<setting>(.*?)</setting>", reply.text, re.S)]
+            settings = [setting for setting in settings if setting and setting.split()[0] in SETTINGS and "\n" not in setting]
+            applied = False
             try:
-                if any(setting.split()[0] not in SETTINGS or "\n" in setting for setting in settings):
-                    raise Refused("One of the settings isn't allowed.")
                 if not reply.finished:
                     raise Refused("Your answer was cut off, so nothing was changed. Write a smaller change.")
-                if not (settings and "<edit " not in reply.text and "<file " not in reply.text):
+                if attempt == 0 and settings and "<edit " not in reply.text and "<file " not in reply.text:
+                    applied = True
+                else:
                     # an answer that repairs an earlier one builds on it, and a refused edit changes nothing
                     draft = copy_project(root, WORK / f"{name}_draft")
                     entry["files"] = sorted(set(entry.get("files", [])) | set(apply_changes(
                         reply.text, draft, lambda file: re.fullmatch(r"rtl/\w+\.sv|tb/\w+_TB\.sv", file) and file not in PROTECTED)))
                     root = copy_project(draft, WORK / name)
+                    applied = True
                 check_rules(root, self.best.root)
                 version = Version(name, root, self.best.settings + settings)
                 version.cycles = simulate(root)
                 return version, entry
             except Refused as refusal:
                 problem = str(refusal)
-                messages += [{"role": "assistant", "content": reply.text},
-                             {"role": "user", "content": problem + "\n\nRepair it. Your changes so far are kept, so write only what has to be different now."}]
+                entry.setdefault("problems", []).append(problem[:600])
+                if applied:
+                    now = "".join(f'<file name="{file}">\n{(root / file).read_text()}</file>\n' for file in entry.get("files", []))
+                    advice = f"Your changes are in the files, which are now:\n{now}\nRepair them. Write only what has to be different now."
+                else:
+                    advice = "Nothing of this answer was applied, so the files are as they were before it. Write all of its changes again, corrected. Don't leave out the change to the circuit."
+                messages += [{"role": "assistant", "content": reply.text}, {"role": "user", "content": f"{problem}\n\n{advice}"}]
         entry["outcome"] = "refused: " + problem.splitlines()[0]
-        entry["problem"] = problem[:1500]
         return None, entry
 
     def measure(self, versions):
@@ -267,7 +283,7 @@ class Optimizer:
     def round(self, number, count):
         names = [f"r{number}{letter}" for letter in "abcdef"[:count]]
         with ThreadPoolExecutor(count) as pool:
-            candidates = list(pool.map(lambda pair: self.candidate(pair[1], FOCUS[pair[0] % len(FOCUS)]), enumerate(names)))
+            candidates = list(pool.map(lambda pair: self.candidate(pair[1], *self.advice(pair[0])), enumerate(names)))
         entries = {entry["name"]: entry for _, entry in candidates}
         alive = [version for version, _ in candidates if version]
         better = self.measure(alive)
@@ -303,12 +319,14 @@ def main():
     parser.add_argument("--rounds", type=int, default=6)
     parser.add_argument("--candidates", type=int, default=3, help="changes for each round (default: 3)")
     parser.add_argument("--budget", type=float, default=1.0, help="US dollars (default: 1.00)")
-    parser.add_argument("--hint", default="", help="advice for Nemotron, which is written to the log")
+    parser.add_argument("--hint", action="append", default=[], help="advice for Nemotron, which is written to the log. "
+                        "With several, each change of a round gets the next one. @FILE reads it from a file")
     parser.add_argument("--apply", action="store_true", help="copy the best version into the project")
     args = parser.parse_args()
 
+    hints = [Path(hint[1:]).read_text().strip() if hint.startswith("@") else hint for hint in args.hint]
     model = Nemotron(args.budget)
-    optimizer = Optimizer(model, args.hint)
+    optimizer = Optimizer(model, hints)
     log = json.loads(LOG.read_text()) if LOG.exists() else []
     start = Version("start", copy_project(ROOT, WORK / "start"))
     start.cycles = simulate(start.root)
@@ -318,7 +336,7 @@ def main():
         raise SystemExit(start.error)
     optimizer.best = start
     print(f"start: {start}", flush=True)
-    this_run = {"model": MODEL, "hint": args.hint, "start": start.numbers(), "rounds": [], "tries": optimizer.log}
+    this_run = {"model": MODEL, "hints": hints, "start": start.numbers(), "rounds": [], "tries": optimizer.log}
     log.append(this_run)
     try:
         for number in range(1, args.rounds + 1):

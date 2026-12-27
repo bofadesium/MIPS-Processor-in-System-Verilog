@@ -37,6 +37,13 @@ module HALT_DETECT_TB;
 		@(negedge clock);
 		reset = 0;
 		`CHECK(halted, 1'b0, "second reset")
+		// reset asserted while a self-branch is taken must still clear halted
+		immediateE = 16'hFFFF; PCSrcM = 0; reset = 0;
+		@(negedge clock);
+		immediateE = 16'hFFFF; PCSrcM = 1; reset = 1;
+		@(negedge clock);
+		reset = 0; PCSrcM = 0;
+		`CHECK(halted, 1'b0, "reset during self-branch")
 		branch(16'hFFFF, 1, 1);
 		`FINISH
 	end

@@ -1,0 +1,58 @@
+[
+ {
+  "number": 1,
+  "name": "parameter width narrowed to 16 bits",
+  "old": "module ADDER #(parameter WIDTH = 32)\n",
+  "new": "module ADDER #(parameter WIDTH = 16)\n",
+  "result": "caught"
+ },
+ {
+  "number": 2,
+  "name": "second operand bitwise inverted before add",
+  "old": "\tassign sum = a + b;\n",
+  "new": "\tassign sum = a + ~b;\n",
+  "result": "caught"
+ },
+ {
+  "number": 3,
+  "name": "off-by-one constant added to result",
+  "old": "\tassign sum = a + b;\n",
+  "new": "\tassign sum = a + b + 1;\n",
+  "result": "caught"
+ },
+ {
+  "number": 4,
+  "name": "add replaced with bitwise AND",
+  "old": "\tassign sum = a + b;\n",
+  "new": "\tassign sum = a & b;\n",
+  "result": "caught"
+ },
+ {
+  "number": 5,
+  "name": "add replaced with XOR, dropping carries",
+  "old": "\tassign sum = a + b;\n",
+  "new": "\tassign sum = a ^ b;\n",
+  "result": "caught"
+ },
+ {
+  "number": 6,
+  "name": "b ignored, output drives only a",
+  "old": "\tassign sum = a + b;\n",
+  "new": "\tassign sum = a;\n",
+  "result": "caught"
+ },
+ {
+  "number": 7,
+  "name": "result bitwise inverted after add",
+  "old": "\tassign sum = a + b;\n",
+  "new": "\tassign sum = ~(a + b);\n",
+  "result": "caught"
+ },
+ {
+  "number": 8,
+  "name": "add replaced with subtraction",
+  "old": "\tassign sum = a + b;\n",
+  "new": "\tassign sum = a - b;\n",
+  "result": "caught"
+ }
+]

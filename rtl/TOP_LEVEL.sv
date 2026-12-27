@@ -109,7 +109,8 @@ module TOP_LEVEL #(
 
 	logic        ValidD, RegWriteD, MemtoRegD, MemWriteD, BranchEqD, BranchNeD, ALUSrcD, RegDstD;
 	logic [2:0]  ALUControlD;
-	logic [31:0] InstrD, PCPlus4D, RD1D, RD2D, SignImmD;
+	logic [31:0] InstrF, InstrD, PCPlus4D, RD1D, RD2D, SignImmD;
+	logic        ValidF;
 
 	logic        RegWriteE, MemtoRegE, MemWriteE, BranchEqE, BranchNeE, ALUSrcE, RegDstE, ZeroE;
 	logic [2:0]  ALUControlE;
@@ -117,13 +118,15 @@ module TOP_LEVEL #(
 	logic [4:0]  RsE, RtE, RdE, WriteRegE;
 	logic [1:0]  ForwardAE, ForwardBE;
 
-	logic        RegWriteM, MemtoRegM, MemWriteM, BranchEqM, BranchNeM, ZeroM, PCSrcM;
-	logic [31:0] ALUOutM, WriteDataM, PCBranchM;
+	logic        RegWriteM, MemtoRegM, BranchEqM, BranchNeM, ZeroM, PCSrcM;
+	logic [31:0] ALUOutM, PCBranchM;
 	logic [4:0]  WriteRegM;
 
-	logic        RegWriteW, MemtoRegW;
-	logic [31:0] ALUOutW, ReadDataW, ResultW;
+	logic        RegWriteW;
+	logic [31:0] ResultW;
 	logic [4:0]  WriteRegW;
+	logic [31:0] ReadDataM, ResultM;
+	logic [9:0]  mem_addressE;
 
 	logic        EnablePC, EnableD, FlushD, FlushE, FlushM;
 	logic        halted;
@@ -137,7 +140,8 @@ module TOP_LEVEL #(
 	.reset(cpu_reset),
 	.enable(EnablePC),
 	.pc_next(PCNextF),
-	.pc(PCF)
+	.pc(PCF),
+	.ValidF(ValidF)
 	);
 
 	ADDER PC_PLUS_4 (.a(PCF), .b(32'd4), .sum(PCPlus4F));
@@ -148,9 +152,9 @@ module TOP_LEVEL #(
 	.write_enable(load_instruction),
 	.write_address(load_write_address),
 	.write_data(load_word),
-	.read_enable(EnableD),
-	.read_address(PCF[9:2]),
-	.instruction(InstrD)
+	.read_enable(EnablePC),
+	.read_address(PCNextF[9:2]),
+	.instruction(InstrF)
 	);
 
 	IF_ID IFID
@@ -160,8 +164,11 @@ module TOP_LEVEL #(
 	.flush(FlushD),
 	.enable(EnableD),
 	.PCPlus4F(PCPlus4F),
+	.InstrF(InstrF),
+	.ValidF(ValidF),
 	.ValidD(ValidD),
-	.PCPlus4D(PCPlus4D)
+	.PCPlus4D(PCPlus4D),
+	.InstrD(InstrD)
 	);
 
 	// ---------------------------------------------------------------- ID: decode and read the registers
@@ -183,7 +190,6 @@ module TOP_LEVEL #(
 	REGISTERS REGMEM
 	(
 	.clock(clock),
-	.reset(cpu_reset),
 	.register_write(RegWriteW),
 	.read_register_one(InstrD[25:21]),
 	.read_register_two(InstrD[20:16]),
@@ -260,12 +266,12 @@ module TOP_LEVEL #(
 	.clock(clock),
 	.reset(cpu_reset),
 	.flush(FlushM),
-	.RegWriteE(RegWriteE), .MemtoRegE(MemtoRegE), .MemWriteE(MemWriteE), .BranchEqE(BranchEqE),
+	.RegWriteE(RegWriteE), .MemtoRegE(MemtoRegE), .BranchEqE(BranchEqE),
 	.BranchNeE(BranchNeE), .ZeroE(ZeroE),
-	.ALUResultE(ALUResultE), .WriteDataE(WriteDataE), .PCBranchE(PCBranchE), .WriteRegE(WriteRegE),
-	.RegWriteM(RegWriteM), .MemtoRegM(MemtoRegM), .MemWriteM(MemWriteM), .BranchEqM(BranchEqM),
+	.ALUResultE(ALUResultE), .PCBranchE(PCBranchE), .WriteRegE(WriteRegE),
+	.RegWriteM(RegWriteM), .MemtoRegM(MemtoRegM), .BranchEqM(BranchEqM),
 	.BranchNeM(BranchNeM), .ZeroM(ZeroM),
-	.ALUOutM(ALUOutM), .WriteDataM(WriteDataM), .PCBranchM(PCBranchM), .WriteRegM(WriteRegM)
+	.ALUOutM(ALUOutM), .PCBranchM(PCBranchM), .WriteRegM(WriteRegM)
 	);
 
 	// ---------------------------------------------------------------- MEM: data memory and branches
@@ -276,18 +282,28 @@ module TOP_LEVEL #(
 
 	MUX2 #(.WIDTH(8)) PORT_B_MUX (.d0(view_address), .d1(load_write_address), .select(load_mode), .y(port_b_address));
 
+	// DATA_MEMORY takes in the address and the store at the end of EX, so a loaded value is there in MEM
+	ADDER #(.WIDTH(10)) MEM_ADDRESS
+	(
+	.a(SrcAE[9:0]),
+	.b(SignImmE[9:0]),
+	.sum(mem_addressE)
+	);
+
 	DATA_MEMORY #(.INIT_FILE(DATA_FILE)) DATAMEM
 	(
 	.clock(clock),
-	.a_write_enable(MemWriteM),
-	.a_address(ALUOutM[9:2]),
-	.a_write_data(WriteDataM),
-	.a_read_data(ReadDataW),
+	.a_write_enable(MemWriteE && !FlushM),
+	.a_address(mem_addressE[9:2]),
+	.a_write_data(WriteDataE),
+	.a_read_data(ReadDataM),
 	.b_write_enable(load_data),
 	.b_address(port_b_address),
 	.b_write_data(load_word),
 	.b_read_data(port_b_data)
 	);
+
+	MUX2 RESULT_MUX (.d0(ALUOutM), .d1(ReadDataM), .select(MemtoRegM), .y(ResultM));
 
 	HALT_DETECT HALT
 	(
@@ -303,17 +319,12 @@ module TOP_LEVEL #(
 	.clock(clock),
 	.reset(cpu_reset),
 	.RegWriteM(RegWriteM),
-	.MemtoRegM(MemtoRegM),
-	.ALUOutM(ALUOutM),
+	.ResultM(ResultM),
 	.WriteRegM(WriteRegM),
 	.RegWriteW(RegWriteW),
-	.MemtoRegW(MemtoRegW),
-	.ALUOutW(ALUOutW),
+	.ResultW(ResultW),
 	.WriteRegW(WriteRegW)
 	);
-
-	// ---------------------------------------------------------------- WB: write back
-	MUX2 RESULT_MUX (.d0(ALUOutW), .d1(ReadDataW), .select(MemtoRegW), .y(ResultW));
 
 	// ---------------------------------------------------------------- results on the 7-segment displays
 	logic            view_valid;

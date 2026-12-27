@@ -1,0 +1,10 @@
+Do only this step. The instruction leaves the block RAM at the start of ID now, so its 4 ns add up with the register file. Let the
+block RAM work in IF instead, without a new stage:
+- INSTRUCTION_MEMORY takes in the address at the same clock edge as PROGRAM_COUNTER: read_address is PCNextF[9:2], and
+  read_enable is EnablePC. Its output is then the instruction at PCF, in the IF stage. Call it InstrF.
+- PROGRAM_COUNTER resets to 32'hFFFFFFFC, one word before the program, so that PCNextF is 0 at the first edge after the reset.
+  It gets an output ValidF: 0 in reset, and 1 from the first enabled edge after it.
+- IF_ID gets the inputs InstrF and ValidF and the output InstrD. With enable, InstrD takes InstrF, and ValidD takes ValidF
+  instead of 1. Reset and flush still clear ValidD.
+The program counter, the memory and IF_ID then hold and move together. Change PROGRAM_COUNTER_TB and IF_ID_TB to match.
+INSTRUCTION_MEMORY itself doesn't change.

@@ -1,0 +1,58 @@
+[
+ {
+  "number": 1,
+  "name": "wrong clock edge: negedge instead of posedge",
+  "old": "\talways_ff @(posedge clock)\n",
+  "new": "\talways_ff @(negedge clock)\n",
+  "result": "caught"
+ },
+ {
+  "number": 2,
+  "name": "PCPlus4 and Instr swapped in data path",
+  "old": "\t\t\tPCPlus4D <= PCPlus4F;\n\t\t\tInstrD   <= InstrF;\n",
+  "new": "\t\t\tPCPlus4D <= InstrF;\n\t\t\tInstrD   <= PCPlus4F;\n",
+  "result": "caught"
+ },
+ {
+  "number": 3,
+  "name": "reset polarity inverted: !reset instead of reset",
+  "old": "\t\tif(reset || flush)\n",
+  "new": "\t\tif(!reset || flush)\n",
+  "result": "caught"
+ },
+ {
+  "number": 4,
+  "name": "flush loses priority to enable on ValidD",
+  "old": "\t\tif(reset || flush)\n\t\t\tValidD <= 1'b0;\n\t\telse if(enable)\n\t\t\tValidD <= ValidF;\n",
+  "new": "\t\tif(enable)\n\t\t\tValidD <= ValidF;\n\t\telse if(reset || flush)\n\t\t\tValidD <= 1'b0;\n",
+  "result": "caught"
+ },
+ {
+  "number": 5,
+  "name": "ValidD updated without enable gating",
+  "old": "\t\tif(reset || flush)\n\t\t\tValidD <= 1'b0;\n\t\telse if(enable)\n\t\t\tValidD <= ValidF;\n",
+  "new": "\t\tif(reset || flush)\n\t\t\tValidD <= 1'b0;\n\t\telse\n\t\t\tValidD <= ValidF;\n",
+  "result": "caught"
+ },
+ {
+  "number": 6,
+  "name": "reset sets ValidD to 1 instead of 0",
+  "old": "\t\t\tValidD <= 1'b0;\n",
+  "new": "\t\t\tValidD <= 1'b1;\n",
+  "result": "caught"
+ },
+ {
+  "number": 7,
+  "name": "reset and flush combined with AND instead of OR",
+  "old": "\t\tif(reset || flush)\n",
+  "new": "\t\tif(reset && flush)\n",
+  "result": "caught"
+ },
+ {
+  "number": 8,
+  "name": "data registers updated every cycle, enable ignored",
+  "old": "\t\tif(enable)\n\t\tbegin\n\t\t\tPCPlus4D <= PCPlus4F;\n\t\t\tInstrD   <= InstrF;\n\t\tend\n",
+  "new": "\t\tbegin\n\t\t\tPCPlus4D <= PCPlus4F;\n\t\t\tInstrD   <= InstrF;\n\t\tend\n",
+  "result": "caught"
+ }
+]

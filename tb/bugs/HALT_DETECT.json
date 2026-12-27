@@ -1,0 +1,60 @@
+[
+ {
+  "number": 1,
+  "name": "wrong branch-offset constant compared to immediateE",
+  "old": "\t\tto_itselfM <= (immediateE == 16'hFFFF);\n",
+  "new": "\t\tto_itselfM <= (immediateE == 16'h0000);\n",
+  "result": "caught"
+ },
+ {
+  "number": 2,
+  "name": "reset asserts halted instead of clearing it",
+  "old": "\t\tif(reset)\n\t\t\thalted <= 1'b0;\n",
+  "new": "\t\tif(reset)\n\t\t\thalted <= 1'b1;\n",
+  "result": "caught"
+ },
+ {
+  "number": 3,
+  "name": "sampling clock on negedge instead of posedge",
+  "old": "\talways_ff @(posedge clock)\n",
+  "new": "\talways_ff @(negedge clock)\n",
+  "result": "caught"
+ },
+ {
+  "number": 4,
+  "name": "PCSrcM condition inverted so halt triggers when branch not taken",
+  "old": "\t\telse if(PCSrcM && to_itselfM)\n",
+  "new": "\t\telse if(!PCSrcM && to_itselfM)\n",
+  "result": "caught"
+ },
+ {
+  "number": 5,
+  "name": "inverted equality comparison for self-branch detection",
+  "old": "\t\tto_itselfM <= (immediateE == 16'hFFFF);\n",
+  "new": "\t\tto_itselfM <= (immediateE != 16'hFFFF);\n",
+  "result": "caught"
+ },
+ {
+  "number": 6,
+  "name": "blocking assignment to halted inside clocked block",
+  "old": "\t\t\thalted <= 1'b1;\n",
+  "new": "\t\t\thalted = 1'b1;\n",
+  "result": "missed",
+  "harmless": "halted is only sampled after clock edges, and blocking vs nonblocking assignment updates it before the next negedge; to_itselfM remains registered, so no observable difference in this testbench/processor timing.",
+  "reviewed": "harmless in hardware, which is the same for both kinds of assignment here"
+ },
+ {
+  "number": 7,
+  "name": "reset priority lowered below branch-taken priority",
+  "old": "\t\tif(reset)\n\t\t\thalted <= 1'b0;\n\t\telse if(PCSrcM && to_itselfM)\n\t\t\thalted <= 1'b1;\n",
+  "new": "\t\tif(PCSrcM && to_itselfM)\n\t\t\thalted <= 1'b1;\n\t\telse if(reset)\n\t\t\thalted <= 1'b0;\n",
+  "result": "caught after a new check"
+ },
+ {
+  "number": 8,
+  "name": "comparison drops the MSB of immediateE (one bit too few)",
+  "old": "\t\tto_itselfM <= (immediateE == 16'hFFFF);\n",
+  "new": "\t\tto_itselfM <= (immediateE[15:1] == 15'h7FFF);\n",
+  "result": "caught"
+ }
+]

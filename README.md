@@ -38,7 +38,7 @@ Numbers are hexadecimal, and negative ones are in two's complement. LEDG8 is on 
 [`programs/bubble_sort_switches.md`](programs/bubble_sort_switches.md) lists every switch setting for the bubble sort. For
 another program, write it like [`programs/bubble_sort.asm`](programs/bubble_sort.asm) and make that list with
 `tools/assemble.py`. End it with a branch to itself (`done: beq $zero, $zero, done`), because that is how the processor
-knows that it can show the results. Both memories have 256 words. Sorting changes the data memory, so enter the values again,
+knows that it can show the results. Registers are 0 only after loading the `.sof`, so set the ones you use. Both memories have 256 words. Sorting changes the data memory, so enter the values again,
 or load the `.sof` again, for a new run.
 
 ## How it works
@@ -50,8 +50,8 @@ or load the `.sof` again, for a new run.
 | IF | `PROGRAM_COUNTER`, `ADDER`, `INSTRUCTION_MEMORY`, `IF_ID` |
 | ID | `CONTROL`, `REGISTERS`, `SIGN_EXTEND`, `HAZARD_UNIT`, `ID_EX` |
 | EX | `FORWARDING_UNIT`, `MUX2`, `MUX3`, `ALU`, `ADDER`, `EX_MEM` |
-| MEM | `DATA_MEMORY`, `BRANCH_UNIT`, `HALT_DETECT`, `MEM_WB` |
-| WB | `MUX2` |
+| MEM | `DATA_MEMORY`, `MUX2`, `BRANCH_UNIT`, `HALT_DETECT`, `MEM_WB` |
+| WB | `REGISTERS`, which stores the result |
 | Board | `CLOCK_PLL`, `SYNCHRONIZER`, `RESET_CONTROL`, `RISING_EDGE`, `BUTTON_CONTROL`, `PROGRAM_LOADER`, `RESULT_VIEWER`, `DISPLAY_CONTROL`, `SEVEN_SEGMENT` |
 
 Three things were added to the usual textbook datapath, because the bubble sort goes wrong without them:
@@ -60,6 +60,9 @@ Three things were added to the usual textbook datapath, because the bubble sort 
 - **Stall:** the instruction after a `lw` waits one cycle if it needs the loaded value.
 - **Flush:** a branch is decided in MEM, so after a taken branch the three instructions behind it are thrown away. There is
   no branch delay slot.
+
+The clock is 145 MHz, made from the board's 50 MHz by a PLL. `PLL_MULTIPLY` and `PLL_DIVIDE` in `TOP_LEVEL.qsf` set it. At this
+speed the bubble sort of 16 values in reverse order takes 1627 cycles, or 11.2 µs.
 
 ## Test it
 
@@ -83,8 +86,9 @@ Every module has a testbench in `tb`. Two more test the whole processor:
 python3 tools/measure_clock.py --seeds 1 2 3
 ```
 
-This compiles a copy of the project in Quartus and asks the timing analyzer how fast the clock can be. It takes about a
-minute.
+The circuit reaches 151.5 MHz on average over three compilations, for the slowest chip at 85 °C. The first version reached
+86.7 MHz. The tool compiles a copy of the project in Quartus and asks the timing analyzer how fast the clock can be. It takes about a
+minute. With `--target 29/10` it checks the PLL setting instead.
 
 ## The Nemotron agent
 
@@ -100,6 +104,20 @@ python3 tools/optimize_clock.py --rounds 6 --budget 1
   in `tb/bugs`, and `--replay` tries them again without a key.
 - `optimize_clock.py` shows Nemotron the slowest paths and has it change the circuit. A change stays if all testbenches pass
   and the sort gets faster on average over three compilations. Nemotron can't change the two testbenches of the whole
-  processor.
+  processor. `--hint @tools/hints/memory.txt` gives it advice from an engineer.
 
 The budget is in US dollars.
+
+What came out of it. Both tools together have used about $1.90:
+
+| Clock | What changed | Where the idea came from |
+|---|---|---|
+| 86.7 MHz | first version | |
+| 104.8 MHz | Quartus settings | Nemotron |
+| 103.5 MHz | the instruction memory works in IF, and the ALU has one adder | advice, written by Nemotron |
+| 105.1 MHz | the registers are in block RAM | advice, written by Nemotron |
+| 151.5 MHz | the data memory works in MEM, with an address adder of its own | advice, written by Nemotron |
+
+Without advice, Nemotron found no circuit change that helped. The advice in `tools/hints` was written by Claude from a version it had sped up by
+hand. The third row is slower alone, but the last one builds on it. `results/clock.json` has every attempt, also the
+refused ones.

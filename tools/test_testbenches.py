@@ -179,7 +179,8 @@ def report(modules):
             if bug["result"] == "caught after a new check":
                 print(f"    new check for: {bug['name']}")
             elif bug["result"] == "missed":
-                print(f"    missed: {bug['name']}. " + (f"Nemotron says it is harmless: {bug['harmless']}" if "harmless" in bug else "Not explained"))
+                print(f"    missed: {bug['name']}. " + (f"Reviewed: {bug['reviewed']}" if "reviewed" in bug else
+                      f"Nemotron says it is harmless: {bug['harmless']}" if "harmless" in bug else "Not explained"))
     print("\n" + ", ".join(f"{count} {result}" for result, count in totals.items()))
 
 

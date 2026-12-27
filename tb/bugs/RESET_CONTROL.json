@@ -1,0 +1,58 @@
+[
+ {
+  "number": 1,
+  "name": "wrong clock edge",
+  "old": "\talways_ff @(posedge clock)\n",
+  "new": "\talways_ff @(negedge clock)\n",
+  "result": "caught"
+ },
+ {
+  "number": 2,
+  "name": "inverted lock polarity",
+  "old": "\t\tsystem_reset <= reset_button || !locked;\n",
+  "new": "\t\tsystem_reset <= reset_button || locked;\n",
+  "result": "caught"
+ },
+ {
+  "number": 3,
+  "name": "logical OR changed to AND",
+  "old": "\t\tsystem_reset <= reset_button || !locked;\n",
+  "new": "\t\tsystem_reset <= reset_button && !locked;\n",
+  "result": "caught"
+ },
+ {
+  "number": 4,
+  "name": "missing load_mode term in cpu_reset",
+  "old": "\t\tcpu_reset    <= reset_button || !locked || load_mode;\n",
+  "new": "\t\tcpu_reset    <= reset_button || !locked;\n",
+  "result": "caught"
+ },
+ {
+  "number": 5,
+  "name": "outputs swapped between assignments",
+  "old": "\t\tsystem_reset <= reset_button || !locked;\n\t\tcpu_reset    <= reset_button || !locked || load_mode;\n",
+  "new": "\t\tsystem_reset <= reset_button || !locked || load_mode;\n\t\tcpu_reset    <= reset_button || !locked;\n",
+  "result": "caught"
+ },
+ {
+  "number": 6,
+  "name": "asynchronous reset added to always_ff",
+  "old": "\talways_ff @(posedge clock)\n\tbegin\n",
+  "new": "\talways_ff @(posedge clock or posedge reset_button)\n\tbegin\n",
+  "result": "caught after a new check"
+ },
+ {
+  "number": 7,
+  "name": "bitwise AND instead of OR in system_reset",
+  "old": "\t\tsystem_reset <= reset_button || !locked;\n",
+  "new": "\t\tsystem_reset <= reset_button & !locked;\n",
+  "result": "caught"
+ },
+ {
+  "number": 8,
+  "name": "dropped locked term from cpu_reset",
+  "old": "\t\tcpu_reset    <= reset_button || !locked || load_mode;\n",
+  "new": "\t\tcpu_reset    <= reset_button || load_mode;\n",
+  "result": "caught"
+ }
+]

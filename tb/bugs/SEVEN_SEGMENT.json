@@ -1,0 +1,58 @@
+[
+ {
+  "number": 1,
+  "name": "digit 8 lights wrong segment (top segment stuck on)",
+  "old": "\t\t\t5'h08: segments = 7'b0000000;\n",
+  "new": "\t\t\t5'h08: segments = 7'b1000000;\n",
+  "result": "caught"
+ },
+ {
+  "number": 2,
+  "name": "codes A and B patterns swapped",
+  "old": "\t\t\t5'h0A: segments = 7'b0001000;\n\t\t\t5'h0B: segments = 7'b0000011;\n",
+  "new": "\t\t\t5'h0A: segments = 7'b0000011;\n\t\t\t5'h0B: segments = 7'b0001000;\n",
+  "result": "caught"
+ },
+ {
+  "number": 3,
+  "name": "missing case for code 0x0F falls to default blank",
+  "old": "\t\t\t5'h0F: segments = 7'b0001110;\n",
+  "new": "\t\t\t5'h10: segments = 7'b0001110;\n",
+  "result": "caught"
+ },
+ {
+  "number": 4,
+  "name": "default lights all segments instead of blanking",
+  "old": "\t\t\tdefault: segments = 7'b1111111; // blank\n",
+  "new": "\t\t\tdefault: segments = 7'b0000000; // blank\n",
+  "result": "caught"
+ },
+ {
+  "number": 5,
+  "name": "case ignores LSB of code by using code[4:1]",
+  "old": "\t\tcase(code)\n",
+  "new": "\t\tcase(code[4:1])\n",
+  "result": "caught"
+ },
+ {
+  "number": 6,
+  "name": "digit 7 pattern wrong (all segments off instead of top three)",
+  "old": "\t\t\t5'h07: segments = 7'b1111000;\n",
+  "new": "\t\t\t5'h07: segments = 7'b1111111;\n",
+  "result": "caught"
+ },
+ {
+  "number": 7,
+  "name": "digit 2 pattern uses digit 5 pattern",
+  "old": "\t\t\t5'h02: segments = 7'b0100100;\n",
+  "new": "\t\t\t5'h02: segments = 7'b0010010;\n",
+  "result": "caught"
+ },
+ {
+  "number": 8,
+  "name": "digit 0 pattern wrong (all segments on instead of top segment)",
+  "old": "\t\t\t5'h00: segments = 7'b1000000;\n",
+  "new": "\t\t\t5'h00: segments = 7'b0000000;\n",
+  "result": "caught"
+ }
+]

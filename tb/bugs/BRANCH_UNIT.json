@@ -1,0 +1,23 @@
+[
+ {
+  "number": 1,
+  "name": "AND in eq term changed to OR",
+  "old": "\tassign PCSrcM = (BranchEqM && ZeroM) || (BranchNeM && !ZeroM);\n",
+  "new": "\tassign PCSrcM = (BranchEqM || ZeroM) || (BranchNeM && !ZeroM);\n",
+  "result": "caught"
+ },
+ {
+  "number": 7,
+  "name": "branch always taken",
+  "old": "assign PCSrcM = (BranchEqM && ZeroM) || (BranchNeM && !ZeroM);\n",
+  "new": "assign PCSrcM = 1'b1;\n",
+  "result": "caught"
+ },
+ {
+  "number": 8,
+  "name": "branch never taken",
+  "old": "assign PCSrcM = (BranchEqM && ZeroM) || (BranchNeM && !ZeroM);\n",
+  "new": "assign PCSrcM = 1'b0;\n",
+  "result": "caught"
+ }
+]

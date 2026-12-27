@@ -1,0 +1,58 @@
+[
+ {
+  "number": 1,
+  "name": "SUB and SLT no longer force subtraction (|| changed to &&)",
+  "old": "\tassign subtract = (ALUControl == SUB || ALUControl == SLT);\n",
+  "new": "\tassign subtract = (ALUControl == SUB && ALUControl == SLT);\n",
+  "result": "caught"
+ },
+ {
+  "number": 2,
+  "name": "SLT sign-difference test uses wrong operand sign bit",
+  "old": "\tassign less = (SrcA[31] != SrcB[31]) ? SrcA[31] : diff[31];\n",
+  "new": "\tassign less = (SrcA[31] != SrcB[31]) ? SrcB[31] : diff[31];\n",
+  "result": "caught"
+ },
+ {
+  "number": 3,
+  "name": "SUB case computes addition instead of subtraction",
+  "old": "\t\t\tSUB:     ALUResult = diff;\n",
+  "new": "\t\t\tSUB:     ALUResult = SrcA + SrcB;\n",
+  "result": "caught"
+ },
+ {
+  "number": 4,
+  "name": "Zero output inverted (beq/bne condition backwards)",
+  "old": "\tassign Zero = (SrcA == SrcB);\n",
+  "new": "\tassign Zero = (SrcA != SrcB);\n",
+  "result": "caught"
+ },
+ {
+  "number": 5,
+  "name": "SUB and SLT encodings swapped in localparam",
+  "old": "\tlocalparam logic [2:0] ADD = 3'b010, SUB = 3'b110, SLT = 3'b111;\n",
+  "new": "\tlocalparam logic [2:0] ADD = 3'b010, SUB = 3'b111, SLT = 3'b110;\n",
+  "result": "caught"
+ },
+ {
+  "number": 6,
+  "name": "SLT result forces result bit 31 to 1",
+  "old": "\t\t\tSLT:     ALUResult = {31'd0, less};\n",
+  "new": "\t\t\tSLT:     ALUResult = {31'd1, less};\n",
+  "result": "caught"
+ },
+ {
+  "number": 7,
+  "name": "Subtraction missing borrow-in (off by one for SUB/SLT)",
+  "old": "\tassign diff = SrcA + (SrcB ^ {32{subtract}}) + subtract;\n",
+  "new": "\tassign diff = SrcA + (SrcB ^ {32{subtract}}) + 1'b0;\n",
+  "result": "caught"
+ },
+ {
+  "number": 8,
+  "name": "External ADD code 3'b010 hits default and returns zero",
+  "old": "\tlocalparam logic [2:0] ADD = 3'b010, SUB = 3'b110, SLT = 3'b111;\n",
+  "new": "\tlocalparam logic [2:0] ADD = 3'b000, SUB = 3'b110, SLT = 3'b111;\n",
+  "result": "caught"
+ }
+]

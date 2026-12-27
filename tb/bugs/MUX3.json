@@ -1,0 +1,58 @@
+[
+ {
+  "number": 1,
+  "name": "select bits swapped in priority encoding",
+  "old": "\tassign y = select[1] ? d2 : (select[0] ? d1 : d0);\n",
+  "new": "\tassign y = select[0] ? d2 : (select[1] ? d1 : d0);\n",
+  "result": "caught"
+ },
+ {
+  "number": 2,
+  "name": "default case returns d2 instead of d0",
+  "old": "\tassign y = select[1] ? d2 : (select[0] ? d1 : d0);\n",
+  "new": "\tassign y = select[1] ? d2 : (select[0] ? d1 : d2);\n",
+  "result": "caught"
+ },
+ {
+  "number": 3,
+  "name": "select=3 no longer acts like select=2",
+  "old": "\tassign y = select[1] ? d2 : (select[0] ? d1 : d0);\n",
+  "new": "\tassign y = select[1] ? (select[0] ? d0 : d2) : (select[0] ? d1 : d0);\n",
+  "result": "caught after a new check"
+ },
+ {
+  "number": 4,
+  "name": "d1 and d2 swapped for select encodings",
+  "old": "\tassign y = select[1] ? d2 : (select[0] ? d1 : d0);\n",
+  "new": "\tassign y = select[1] ? d1 : (select[0] ? d2 : d0);\n",
+  "result": "caught"
+ },
+ {
+  "number": 5,
+  "name": "select compared to 2 instead of testing select[1]",
+  "old": "\tassign y = select[1] ? d2 : (select[0] ? d1 : d0);\n",
+  "new": "\tassign y = (select == 2'd2) ? d2 : (select[0] ? d1 : d0);\n",
+  "result": "caught after a new check"
+ },
+ {
+  "number": 6,
+  "name": "inner select polarity inverted",
+  "old": "\tassign y = select[1] ? d2 : (select[0] ? d1 : d0);\n",
+  "new": "\tassign y = select[1] ? d2 : (!select[0] ? d1 : d0);\n",
+  "result": "caught"
+ },
+ {
+  "number": 7,
+  "name": "d0 path clears bit 0 silently",
+  "old": "\tassign y = select[1] ? d2 : (select[0] ? d1 : d0);\n",
+  "new": "\tassign y = select[1] ? d2 : (select[0] ? d1 : {d0[WIDTH-1:1],1'b0});\n",
+  "result": "caught"
+ },
+ {
+  "number": 8,
+  "name": "uses equality to 1 making select=2 behave like select=0",
+  "old": "\tassign y = select[1] ? d2 : (select[0] ? d1 : d0);\n",
+  "new": "\tassign y = (select == 2'd1) ? d2 : (select[0] ? d1 : d0);\n",
+  "result": "caught"
+ }
+]

@@ -1,0 +1,58 @@
+[
+ {
+  "number": 1,
+  "name": "branch equal and not-equal swapped",
+  "old": "\tBRANCH_UNIT BRANCHES (.BranchEqM(BranchEqM), .BranchNeM(BranchNeM), .ZeroM(ZeroM), .PCSrcM(PCSrcM));\n",
+  "new": "\tBRANCH_UNIT BRANCHES (.BranchEqM(BranchNeM), .BranchNeM(BranchEqM), .ZeroM(ZeroM), .PCSrcM(PCSrcM));\n",
+  "result": "caught"
+ },
+ {
+  "number": 2,
+  "name": "forwarding A mux MEM/WB swapped",
+  "old": "\tMUX3 FORWARD_A (.d0(RD1E), .d1(ResultW), .d2(ALUOutM), .select(ForwardAE), .y(SrcAE));\n",
+  "new": "\tMUX3 FORWARD_A (.d0(RD1E), .d1(ALUOutM), .d2(ResultW), .select(ForwardAE), .y(SrcAE));\n",
+  "result": "caught"
+ },
+ {
+  "number": 3,
+  "name": "ALU source select inverted",
+  "old": "\tMUX2 ALU_SOURCE_MUX (.d0(WriteDataE), .d1(SignImmE), .select(ALUSrcE), .y(SrcBE));\n",
+  "new": "\tMUX2 ALU_SOURCE_MUX (.d0(WriteDataE), .d1(SignImmE), .select(~ALUSrcE), .y(SrcBE));\n",
+  "result": "caught"
+ },
+ {
+  "number": 4,
+  "name": "write register select inverted",
+  "old": "\tMUX2 #(.WIDTH(5)) WRITE_REGISTER_MUX (.d0(RtE), .d1(RdE), .select(RegDstE), .y(WriteRegE));\n",
+  "new": "\tMUX2 #(.WIDTH(5)) WRITE_REGISTER_MUX (.d0(RtE), .d1(RdE), .select(~RegDstE), .y(WriteRegE));\n",
+  "result": "caught"
+ },
+ {
+  "number": 5,
+  "name": "PC branch select inverted",
+  "old": "\tMUX2 PC_MUX (.d0(PCPlus4F), .d1(PCBranchM), .select(PCSrcM), .y(PCNextF));\n",
+  "new": "\tMUX2 PC_MUX (.d0(PCPlus4F), .d1(PCBranchM), .select(~PCSrcM), .y(PCNextF));\n",
+  "result": "caught"
+ },
+ {
+  "number": 6,
+  "name": "EX_MEM flush uses wrong stage",
+  "old": "\tEX_MEM EXMEM\n\t(\n\t.clock(clock),\n\t.reset(cpu_reset),\n\t.flush(FlushM),\n",
+  "new": "\tEX_MEM EXMEM\n\t(\n\t.clock(clock),\n\t.reset(cpu_reset),\n\t.flush(FlushE),\n",
+  "result": "caught"
+ },
+ {
+  "number": 7,
+  "name": "memory address immediate field shifted",
+  "old": "\tADDER #(.WIDTH(10)) MEM_ADDRESS\n\t(\n\t.a(SrcAE[9:0]),\n\t.b(SignImmE[9:0]),\n\t.sum(mem_addressE)\n\t);\n",
+  "new": "\tADDER #(.WIDTH(10)) MEM_ADDRESS\n\t(\n\t.a(SrcAE[9:0]),\n\t.b(SignImmE[11:2]),\n\t.sum(mem_addressE)\n\t);\n",
+  "result": "caught"
+ },
+ {
+  "number": 8,
+  "name": "result mux select inverted",
+  "old": "\tMUX2 RESULT_MUX (.d0(ALUOutM), .d1(ReadDataM), .select(MemtoRegM), .y(ResultM));\n",
+  "new": "\tMUX2 RESULT_MUX (.d0(ALUOutM), .d1(ReadDataM), .select(~MemtoRegM), .y(ResultM));\n",
+  "result": "caught"
+ }
+]

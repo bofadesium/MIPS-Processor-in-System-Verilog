@@ -1,0 +1,58 @@
+[
+ {
+  "number": 1,
+  "name": "reset polarity inverted",
+  "old": "\tif(reset)\n\t\t\tpresentState <= WAITING;\n",
+  "new": "\tif(!reset)\n\t\t\tpresentState <= WAITING;\n",
+  "result": "caught"
+ },
+ {
+  "number": 2,
+  "name": "state never advances",
+  "old": "\t\telse\n\t\t\tpresentState <= nextState;\n",
+  "new": "\t\telse\n\t\t\tpresentState <= presentState;\n",
+  "result": "caught"
+ },
+ {
+  "number": 3,
+  "name": "triggered in wrong state",
+  "old": "\t\tif(presentState == WAITING && btn)\n",
+  "new": "\t\tif(presentState == WRITE && btn)\n",
+  "result": "caught"
+ },
+ {
+  "number": 4,
+  "name": "default next state wrong",
+  "old": "\t\tnextState = WAITING;\n",
+  "new": "\t\tnextState = WRITE;\n",
+  "result": "caught"
+ },
+ {
+  "number": 5,
+  "name": "wr_en replaced by btn",
+  "old": "\t\t\tif(wr_en)\n\t\t\t\tnextState = WRITE;\n",
+  "new": "\t\t\tif(btn)\n\t\t\t\tnextState = WRITE;\n",
+  "result": "caught"
+ },
+ {
+  "number": 6,
+  "name": "read branch writes instead",
+  "old": "\t\t\telse\n\t\t\t\tnextState = READ;\n",
+  "new": "\t\t\telse\n\t\t\t\tnextState = WRITE;\n",
+  "result": "caught"
+ },
+ {
+  "number": 7,
+  "name": "r_en asserts in WRITE",
+  "old": "\tassign r_en = (presentState == READ);\n",
+  "new": "\tassign r_en = (presentState == WRITE);\n",
+  "result": "caught"
+ },
+ {
+  "number": 8,
+  "name": "w_en asserts in READ",
+  "old": "\tassign w_en = (presentState == WRITE);\n",
+  "new": "\tassign w_en = (presentState == READ);\n",
+  "result": "caught"
+ }
+]

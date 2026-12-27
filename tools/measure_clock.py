@@ -43,7 +43,7 @@ foreach_in_collection corner [get_available_operating_conditions] {
     }
     foreach pulse [get_min_pulse_width -nworst 1] { puts $out "pulse $corner_name [lindex $pulse 0]" }
     if {$corner_name eq "7_slow_1200mv_85c"} {
-        puts $out "period $corner_name [get_clock_info -period [get_clocks $clock]]"
+        puts $out "period $corner_name [get_clock_info -period [get_clocks $clock]] [get_clock_info -waveform [get_clocks $clock]]"
         foreach_in_collection path [get_timing_paths -setup -npaths 2000 -nworst 1 -to_clock $clock] {
             set from [get_node_info [get_path_info $path -from] -name]
             set to [get_node_info [get_path_info $path -to] -name]
@@ -138,9 +138,14 @@ def compile_and_measure(name, root, target, seed, settings):
         elif key == "path":
             result["paths"].append((float(values[0]), int(values[1]), simple_name(values[2]), simple_name(values[3])))
         elif key == "period":
-            result["period"] = float(values[0])
+            result["period"], rise, fall = map(float, " ".join(values).replace("{", "").replace("}", "").split())
+            asked = 1000 * target[1] / (50 * target[0])
+            if abs(result["period"] - asked) > 0.01 or abs(fall - rise - asked / 2) > 0.01:
+                return {"name": name, "error": f"the PLL gives {result['period']} ns, high for {fall - rise:.3f} ns, but {asked:.3f} ns was asked for"}
         elif key != "fmax":  # the worst slack of all corners
             result["slack"][key] = min(float(values[0]), result["slack"].get(key, 1e9))
+    if "period" not in result:
+        return {"name": name, "error": "the processor gets no clock from the PLL"}
     result["slowest_path"] = data_path(folder)
     summary = (folder / "output_files" / "TOP_LEVEL.fit.summary").read_text()
     result["logic_elements"] = int(re.search(r"Total logic elements : ([\d,]+)", summary)[1].replace(",", ""))

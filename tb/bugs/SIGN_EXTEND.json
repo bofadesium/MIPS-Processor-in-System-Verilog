@@ -1,0 +1,58 @@
+[
+ {
+  "number": 1,
+  "name": "sign extended from LSB instead of MSB",
+  "old": "\tassign extended = {{16{immediate[15]}}, immediate};\n",
+  "new": "\tassign extended = {{16{immediate[0]}}, immediate};\n",
+  "result": "caught"
+ },
+ {
+  "number": 2,
+  "name": "concatenation order swapped",
+  "old": "\tassign extended = {{16{immediate[15]}}, immediate};\n",
+  "new": "\tassign extended = {immediate, {16{immediate[15]}}};\n",
+  "result": "caught"
+ },
+ {
+  "number": 3,
+  "name": "zero extend instead of sign extend",
+  "old": "\tassign extended = {{16{immediate[15]}}, immediate};\n",
+  "new": "\tassign extended = {{16{1'b0}}, immediate};\n",
+  "result": "caught"
+ },
+ {
+  "number": 4,
+  "name": "off-by-one sign-bit count",
+  "old": "\tassign extended = {{16{immediate[15]}}, immediate};\n",
+  "new": "\tassign extended = {{15{immediate[15]}}, immediate};\n",
+  "result": "caught"
+ },
+ {
+  "number": 5,
+  "name": "immediate shifted left with zero fill",
+  "old": "\tassign extended = {{16{immediate[15]}}, immediate};\n",
+  "new": "\tassign extended = {immediate, 16'b0};\n",
+  "result": "caught"
+ },
+ {
+  "number": 6,
+  "name": "sign bit inverted",
+  "old": "\tassign extended = {{16{immediate[15]}}, immediate};\n",
+  "new": "\tassign extended = {{16{~immediate[15]}}, immediate};\n",
+  "result": "caught"
+ },
+ {
+  "number": 7,
+  "name": "only lower 15 bits of immediate used",
+  "old": "\tassign extended = {{16{immediate[15]}}, immediate};\n",
+  "new": "\tassign extended = {{16{immediate[15]}}, immediate[15:1]};\n",
+  "result": "caught"
+ },
+ {
+  "number": 8,
+  "name": "sign-extend byte instead of halfword",
+  "old": "\tassign extended = {{16{immediate[15]}}, immediate};\n",
+  "new": "\tassign extended = {{24{immediate[7]}}, immediate[7:0]};\n",
+  "result": "caught"
+ }
+]

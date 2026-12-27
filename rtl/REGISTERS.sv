@@ -2,7 +2,7 @@
 // written in this cycle can be read in the same cycle (WB to ID forwarding).
 module REGISTERS
 (
-	input  logic        clock, reset,
+	input  logic        clock,
 	input  logic        register_write,
 	input  logic [4:0]  read_register_one, read_register_two, write_register,
 	input  logic [31:0] write_data,
@@ -12,14 +12,13 @@ module REGISTERS
 
 	logic [31:0] register [31:0];
 
+	initial
+		for(int i = 0; i < 32; i++)
+			register[i] = 32'd0;
+
 	always_ff @(posedge clock)
-	begin
-		if(reset)
-			for(int i = 0; i < 32; i++)
-				register[i] <= 32'd0;
-		else if(register_write && write_register != 5'd0)
+		if(register_write && write_register != 5'd0)
 			register[write_register] <= write_data;
-	end
 
 	logic bypass_one, bypass_two;
 

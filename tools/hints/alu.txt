@@ -1,0 +1,5 @@
+Do only this step, in ALU.sv. Compute Zero as (SrcA == SrcB) instead of from the result, because Zero is only used by beq and bne.
+Use one adder for add and subtract, SrcA + (SrcB ^ {32{subtract}}) + subtract, so that there is no multiplexer between two sums
+behind the carry chain. slt compares signed numbers: if the sign bits of SrcA and SrcB differ, the result is SrcA[31], or else
+the sign bit of the difference. Change ALU_TB if it expects something else for Zero when the operation isn't a subtraction.
+Only the codes 010, 110 and 111 are ever used, so ALU_TB may stop testing the others.

@@ -1,0 +1,59 @@
+[
+ {
+  "number": 1,
+  "name": "clock on wrong edge",
+  "old": "\talways_ff @(posedge clock)\n",
+  "new": "\talways_ff @(negedge clock)\n",
+  "result": "caught"
+ },
+ {
+  "number": 2,
+  "name": "reset and flush require both instead of either",
+  "old": "\t\tif(reset || flush)\n",
+  "new": "\t\tif(reset && flush)\n",
+  "result": "caught"
+ },
+ {
+  "number": 3,
+  "name": "packed reset sets control outputs to one instead of zero",
+  "old": "\t\t\t{RegWriteM, MemtoRegM, BranchEqM, BranchNeM} <= '0;\n",
+  "new": "\t\t\t{RegWriteM, MemtoRegM, BranchEqM, BranchNeM} <= '1;\n",
+  "result": "caught"
+ },
+ {
+  "number": 4,
+  "name": "branch equal and not-equal swapped in packed update",
+  "old": "\t\t\t{RegWriteM, MemtoRegM, BranchEqM, BranchNeM} <=\n\t\t\t\t{RegWriteE, MemtoRegE, BranchEqE, BranchNeE};\n",
+  "new": "\t\t\t{RegWriteM, MemtoRegM, BranchNeM, BranchEqM} <=\n\t\t\t\t{RegWriteE, MemtoRegE, BranchEqE, BranchNeE};\n",
+  "result": "caught"
+ },
+ {
+  "number": 5,
+  "name": "ALU result and PC branch outputs swapped",
+  "old": "\t\tALUOutM   <= ALUResultE;\n\t\tPCBranchM <= PCBranchE;\n",
+  "new": "\t\tALUOutM   <= PCBranchE;\n\t\tPCBranchM <= ALUResultE;\n",
+  "result": "caught"
+ },
+ {
+  "number": 6,
+  "name": "write register loses the least significant bit",
+  "old": "\t\tWriteRegM <= WriteRegE;\n",
+  "new": "\t\tWriteRegM <= WriteRegE[4:1];\n",
+  "result": "caught"
+ },
+ {
+  "number": 7,
+  "name": "zero flag inverted",
+  "old": "\t\tZeroM     <= ZeroE;\n",
+  "new": "\t\tZeroM     <= ~ZeroE;\n",
+  "result": "caught"
+ },
+ {
+  "number": 8,
+  "name": "flush does not clear data path outputs",
+  "old": "\t\tif(reset || flush)\n\t\t\t{RegWriteM, MemtoRegM, BranchEqM, BranchNeM} <= '0;\n",
+  "new": "\t\tif(reset || flush)\n\t\t\t{RegWriteM, MemtoRegM, BranchEqM, BranchNeM, ZeroM, ALUOutM[31], PCBranchM[31], WriteRegM[4]} <= '0;\n",
+  "result": "missed",
+  "reviewed": "harmless, because nothing uses these outputs when all control signals are 0"
+ }
+]
