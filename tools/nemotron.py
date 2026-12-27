@@ -101,7 +101,8 @@ def replace_lines(text, old, new):
 
 def apply_changes(answer, root, allowed):
     """Applies the <edit> and <file> blocks of an answer to a copy of the project. Returns the names of the files."""
-    pattern = r'<edit file="([^"]+)">\s*<old>\n?(.*?)</old>\s*<new>\n?(.*?)</new>\s*</edit>|<file name="([^"]+)">\n?(.*?)</file>'
+    # Nemotron often ends <old> or <new> with the wrong tag, and it is still clear what it means
+    pattern = r'<edit file="([^"]+)">\s*<old>\n?(.*?)(?:</(?:old|new|edit)>)?\s*<new>\n?(.*?)</(?:new|edit)>|<file name="([^"]+)">\n?(.*?)</file>'
     changed = []
     for edited, old, new, written, text in re.findall(pattern, answer, re.S):
         name = edited or written
@@ -111,7 +112,7 @@ def apply_changes(answer, root, allowed):
         if written:
             text = re.sub(r"^```\w*\n|\n?```\s*$", "", text.strip("\n")) + "\n"
         elif not path.exists():
-            raise Refused(f"There is no file {name}.")
+            raise Refused(f"There is no file {name}. Modules are in rtl/, and testbenches in tb/.")
         else:
             text = replace_lines(path.read_text(), old, new)
         path.write_text(text)
