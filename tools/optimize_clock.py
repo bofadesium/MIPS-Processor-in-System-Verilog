@@ -1,0 +1,294 @@
+#!/usr/bin/env python3
+"""Makes the clock faster with Nemotron. It proposes changes, and simulations and Quartus decide which ones stay.
+
+    tools/optimize_clock.py --rounds 6 --budget 1.00
+
+In each round Nemotron gets the slowest paths from Quartus's timing analyzer and the source, and writes several changes. A
+change stays only if every testbench passes, the clock is faster on average over three compilations, and the bubble sort
+takes less time. The testbenches of the whole processor can't be changed. The best version ends up in build/optimize/best,
+and --apply copies it into the project. Every try is written to results/clock.json.
+"""
+import argparse
+import json
+import re
+import shutil
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from measure_clock import groups, measure
+from nemotron import HOW_TO_EDIT, MODEL, Nemotron, Refused, apply_changes
+from run_tests import ROOT, WHOLE, run, testbenches
+
+WORK = ROOT / "build" / "optimize"
+LOG = ROOT / "results" / "clock.json"
+TARGET = (4, 1)  # asks Quartus for 200 MHz, more than it can reach, so that it does its best
+SEEDS = (1, 2, 3)
+AT_ONCE = 4  # compilations
+REPAIRS = 3
+PROTECTED = {f"tb/{name}_TB.sv" for name in WHOLE} | {"tb/check.svh"}
+SETTINGS = {"OPTIMIZATION_MODE", "OPTIMIZATION_TECHNIQUE", "PHYSICAL_SYNTHESIS_COMBO_LOGIC", "PHYSICAL_SYNTHESIS_REGISTER_DUPLICATION",
+            "PHYSICAL_SYNTHESIS_REGISTER_RETIMING", "PHYSICAL_SYNTHESIS_EFFORT", "FITTER_EFFORT", "ROUTER_TIMING_OPTIMIZATION_LEVEL",
+            "PLACEMENT_EFFORT_MULTIPLIER", "ROUTER_EFFORT_MULTIPLIER", "ALLOW_ANY_RAM_SIZE_FOR_RECOGNITION", "MUX_RESTRUCTURE",
+            "AUTO_CARRY_CHAINS", "SYNTH_TIMING_DRIVEN_SYNTHESIS", "FITTER_AGGRESSIVE_ROUTABILITY_OPTIMIZATION"}
+
+PROMPT = """This is a 32-bit MIPS processor with five pipeline stages (IF, ID, EX, MEM, WB) for an Altera Cyclone IV E FPGA,
+EP4CE115F29C7. Your job is to raise its maximum clock frequency, Fmax, by changing the SystemVerilog.
+
+{files}
+
+# The chip
+- Logic is made of LUTs with 4 inputs. One LUT with the wire to it takes 0.7 to 1.2 ns. An adder uses a carry chain: about 1
+  ns to get in, 0.07 ns for each bit, and 0.5 ns to get out.
+- Registers give their value 0.2 ns after the clock edge.
+- Block RAM (M9K) takes in the address, the data and the write enable at a clock edge, and its output is there about 4 ns
+  later. It can't be read without a clock. An array that is read without a clock, as in REGISTERS, becomes 1024 registers with
+  wide multiplexers: a multiplexer from 32 to 1 is 5 levels of LUTs.
+
+# Rules
+- It stays a processor with the same five stages and the same instructions. You may move work from one stage to another, or
+  prepare a value one stage earlier and keep it in a pipeline register, but not add a stage.
+- A program has to give the same results. Forwarding, the load-use stall and the flush after a taken branch still have to be
+  right, also when they happen together.
+- Only TOP_LEVEL instantiates modules. Its ports and parameters stay the same. These names have to stay, because testbenches
+  look at them: clock and cpu_reset in TOP_LEVEL, and the arrays INSTMEM.memory and DATAMEM.memory of 256 words of 32 bits.
+- If you change the ports of a module, or what it does, change its testbench too, in the same answer. A new module needs a
+  testbench, tb/NAME_TB.sv. These can't be changed: {protected}.
+- The reset doesn't have to clear the register file or anything else that is written before it is read.
+- It has to work in Quartus 22.1 and in Icarus Verilog 12.
+
+# Now
+Fmax is {fmax:.1f} MHz, so a clock period of {period:.2f} ns. The slowest paths, by the registers or memories where they start
+and end:
+{paths}
+Fmax only gets better if all of the paths at the top of this list get shorter, so deal with all that are close to the
+slowest one. The slowest path in detail:
+```
+{detail}
+```
+Sorting 16 values takes {cycles} clock cycles. A change is only kept if cycles divided by Fmax gets smaller too.
+
+{history}
+# Your answer
+{focus}
+First explain in a few sentences what you change, which paths get shorter, and why the hazards are still handled. Then write
+the changes.
+{how}
+You can also set options of Quartus, such as <setting>OPTIMIZATION_MODE "AGGRESSIVE PERFORMANCE"</setting>. Allowed are:
+{settings}."""
+
+FOCUS = ("Make the change that you expect to help most.",
+         "Move work between the stages, or prepare values one stage earlier, so that no stage has much more to do than the others.",
+         "Look at how block RAM is used: which clock edge takes in the address, and how much logic is behind the output.")
+
+
+def copy_project(source, folder):
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir(parents=True)
+    for part in ("rtl", "tb", "programs"):
+        shutil.copytree(source / part, folder / part, ignore=shutil.ignore_patterns("bugs"))
+    for part in ("TOP_LEVEL.qsf", "TOP_LEVEL.sdc"):
+        shutil.copy(source / part, folder)
+    return folder
+
+
+def header(path):
+    return re.search(r"\bmodule\b.*?\)\s*;", path.read_text(), re.S)[0]
+
+
+def check_rules(root, start):
+    """The rules that can be checked by reading."""
+    modules = {path.stem for path in (root / "rtl").glob("*.sv")}
+    if header(root / "rtl/TOP_LEVEL.sv") != header(start / "rtl/TOP_LEVEL.sv"):
+        raise Refused("The ports and parameters of TOP_LEVEL have to stay the same.")
+    for path in (root / "rtl").glob("*.sv"):
+        code = re.sub(r"//.*|/\*.*?\*/", "", path.read_text())
+        inside = [name for name in modules - {path.stem} if path.stem != "TOP_LEVEL" and re.search(rf"\b{name}\s*(#\s*\(|\w+\s*\()", code)]
+        if inside:
+            raise Refused(f"{path.stem} instantiates {inside[0]}, but only TOP_LEVEL may do that.")
+        if not re.search(rf"\bmodule\s+{path.stem}\b", code):
+            raise Refused(f"rtl/{path.name} has to have the module {path.stem}.")
+    missing = modules - set(testbenches(root))
+    if missing:
+        raise Refused(f"There is no testbench for {', '.join(sorted(missing))}.")
+
+
+def simulate(root):
+    """Runs all testbenches. Returns the clock cycles for the bubble sort."""
+    results = run(testbenches(root), root)
+    failures = [f"{name}_TB:\n{output[:900]}" for name, passed, output in results if not passed]
+    if failures:
+        raise Refused(f"{len(failures)} testbenches fail.\n" + "\n\n".join(failures[:3]))
+    return next(int(re.search(r"CYCLES: (\d+)", output)[1]) for name, _, output in results if name == "TOP_LEVEL")
+
+
+class Version:
+    """A copy of the project, with what Quartus and the simulator say about it."""
+
+    def __init__(self, name, root, settings=()):
+        self.name, self.root, self.settings = name, root, list(settings)
+        self.cycles = None
+        self.results = {}
+
+    def measure(self, seed):
+        self.results[seed] = measure(f"{self.name}_{seed}", self.root, TARGET, seed, self.settings)
+        return self.results[seed]
+
+    @property
+    def error(self):
+        return next((result["error"] for result in self.results.values() if "error" in result), None)
+
+    @property
+    def fmax(self):
+        return sum(result["restricted_fmax_mhz"] for result in self.results.values()) / len(self.results)
+
+    @property
+    def microseconds(self):
+        return self.cycles / self.fmax
+
+    def numbers(self):
+        return {"fmax_mhz": round(self.fmax, 2), "by_seed": {seed: result["restricted_fmax_mhz"] for seed, result in self.results.items()},
+                "cycles": self.cycles, "sort_us": round(self.microseconds, 2), "settings": self.settings,
+                "logic_elements": self.results[SEEDS[0]]["logic_elements"], "registers": self.results[SEEDS[0]]["registers"],
+                "slowest": groups(self.results[SEEDS[0]])}
+
+
+def files_of(root):
+    paths = sorted((root / "rtl").glob("*.sv")) + sorted((root / "tb").glob("*_TB.sv"))
+    return "\n".join(f'<file name="{path.relative_to(root)}">\n{path.read_text()}</file>' for path in paths)
+
+
+class Optimizer:
+    def __init__(self, model, hint):
+        self.model, self.hint = model, hint
+        self.log = []
+        self.best = None
+
+    def history(self):
+        if not self.log:
+            return ""
+        lines = [f"- {entry['summary'][:500]} Result: {entry['outcome']}" for entry in self.log[-12:]]
+        return "# Tried before, newest last\n" + "\n".join(lines) + "\n"
+
+    def prompt(self, focus):
+        version = self.best
+        result = version.results[SEEDS[0]]
+        text = PROMPT.format(files=files_of(version.root), protected=", ".join(sorted(PROTECTED)), fmax=version.fmax, period=1000 / version.fmax,
+                             paths="\n".join("- " + line for line in groups(result, 14)), detail=result["slowest_path"], cycles=version.cycles,
+                             history=self.history(), focus=focus, how=HOW_TO_EDIT, settings=", ".join(sorted(SETTINGS)))
+        return text + (f"\n\nA hint from the engineer: {self.hint}" if self.hint else "")
+
+    def candidate(self, name, focus):
+        """One change by Nemotron, with a few chances to repair it. Returns (version or None, log entry)."""
+        messages = [{"role": "user", "content": self.prompt(focus)}]
+        entry = {"name": name, "summary": "", "tries": 0, "outcome": ""}
+        problem = ""
+        root = copy_project(self.best.root, WORK / name)
+        for attempt in range(1 + REPAIRS):
+            reply = self.model.ask(messages)
+            (WORK / f"{name}_answer_{attempt + 1}.txt").write_text(reply.text)
+            entry["tries"] = attempt + 1
+            if not entry["summary"]:
+                entry["summary"] = " ".join(re.split(r"<edit |<file |<setting>|```", reply.text)[0].split())
+            settings = [setting.strip() for setting in re.findall(r"<setting>(.*?)</setting>", reply.text, re.S)]
+            try:
+                if any(setting.split()[0] not in SETTINGS or "\n" in setting for setting in settings):
+                    raise Refused("One of the settings isn't allowed.")
+                if not reply.finished:
+                    raise Refused("Your answer was cut off, so nothing was changed. Write a smaller change.")
+                if not (settings and "<edit " not in reply.text and "<file " not in reply.text):
+                    # an answer that repairs an earlier one builds on it, and a refused edit changes nothing
+                    draft = copy_project(root, WORK / f"{name}_draft")
+                    entry["files"] = sorted(set(entry.get("files", [])) | set(apply_changes(
+                        reply.text, draft, lambda file: re.fullmatch(r"rtl/\w+\.sv|tb/\w+_TB\.sv", file) and file not in PROTECTED)))
+                    root = copy_project(draft, WORK / name)
+                check_rules(root, self.best.root)
+                version = Version(name, root, self.best.settings + settings)
+                version.cycles = simulate(root)
+                return version, entry
+            except Refused as refusal:
+                problem = str(refusal)
+                messages += [{"role": "assistant", "content": reply.text},
+                             {"role": "user", "content": problem + "\n\nRepair it. Your changes so far are kept, so write only what has to be different now."}]
+        entry["outcome"] = "refused: " + problem.splitlines()[0]
+        entry["problem"] = problem[:1500]
+        return None, entry
+
+    def round(self, number, count):
+        names = [f"r{number}{letter}" for letter in "abcdef"[:count]]
+        with ThreadPoolExecutor(count) as pool:
+            candidates = list(pool.map(lambda pair: self.candidate(pair[1], FOCUS[pair[0] % len(FOCUS)]), enumerate(names)))
+        alive = [(version, entry) for version, entry in candidates if version]
+        with ThreadPoolExecutor(AT_ONCE) as pool:
+            list(pool.map(lambda pair: pair[0].measure(SEEDS[0]), alive))
+            for version, entry in alive:
+                if version.error:
+                    entry["outcome"] = "refused: Quartus can't compile it: " + version.error[:300]
+            before = self.best.results[SEEDS[0]]["restricted_fmax_mhz"]
+            alive = [pair for pair in alive if not pair[0].error]
+            promising = [pair for pair in alive if pair[0].fmax > before]
+            list(pool.map(lambda job: job[0].measure(job[1]), [(version, seed) for version, _ in promising for seed in SEEDS[1:]]))
+        better = None
+        for version, entry in alive:
+            entry.update(version.numbers())
+            text = f"{version.fmax:.1f} MHz and {version.cycles} cycles, {version.microseconds:.2f} us for the sort"
+            if version.fmax > self.best.fmax * 1.005 and version.microseconds < self.best.microseconds:
+                entry["outcome"] = f"faster: {text}"
+                if better is None or version.fmax > better[0].fmax:
+                    better = (version, entry)
+            else:
+                entry["outcome"] = f"not kept: {text}. The slowest path became {groups(version.results[SEEDS[0]], 1)[0]}"
+        self.log += [entry for _, entry in candidates]
+        if better:
+            better[1]["outcome"] = "kept, " + better[1]["outcome"]
+            version = better[0]
+            version.root = copy_project(version.root, WORK / "best")
+            self.best = version
+            for _, entry in alive:
+                if entry["outcome"].startswith("faster"):
+                    entry["outcome"] += ". Another change was better, so this one isn't in the source above. It can be added to it"
+        for _, entry in candidates:
+            print(f"  {entry['name']}: {entry['summary'][:200]}\n      {entry['outcome']}", flush=True)
+        return bool(better)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--rounds", type=int, default=6)
+    parser.add_argument("--candidates", type=int, default=3, help="changes for each round (default: 3)")
+    parser.add_argument("--budget", type=float, default=1.0, help="US dollars (default: 1.00)")
+    parser.add_argument("--hint", default="", help="advice for Nemotron, which is written to the log")
+    parser.add_argument("--apply", action="store_true", help="copy the best version into the project")
+    args = parser.parse_args()
+
+    model = Nemotron(args.budget)
+    optimizer = Optimizer(model, args.hint)
+    log = json.loads(LOG.read_text()) if LOG.exists() else []
+    start = Version("start", copy_project(ROOT, WORK / "start"))
+    start.cycles = simulate(start.root)
+    with ThreadPoolExecutor(AT_ONCE) as pool:
+        list(pool.map(start.measure, SEEDS))
+    if start.error:
+        raise SystemExit(start.error)
+    optimizer.best = start
+    print(f"start: {start.fmax:.1f} MHz, {start.cycles} cycles, {start.microseconds:.2f} us for the sort", flush=True)
+    this_run = {"model": MODEL, "hint": args.hint, "start": start.numbers(), "tries": optimizer.log}
+    log.append(this_run)
+    try:
+        for number in range(1, args.rounds + 1):
+            print(f"round {number}, ${model.spent:.2f} so far", flush=True)
+            optimizer.round(number, args.candidates)
+            this_run.update({"end": optimizer.best.numbers(), "cost_usd": round(model.spent, 4)})
+            LOG.parent.mkdir(exist_ok=True)
+            LOG.write_text(json.dumps(log, indent=1) + "\n")
+    finally:
+        best = optimizer.best
+        print(f"best: {best.name}, {best.fmax:.1f} MHz, {best.cycles} cycles, {best.microseconds:.2f} us for the sort, ${model.spent:.2f}")
+    if args.apply and best is not start:
+        for part in ("rtl", "tb"):
+            for path in (best.root / part).glob("*.sv"):
+                shutil.copy(path, ROOT / part)
+        print("copied into the project" + (f", without these settings for TOP_LEVEL.qsf: {best.settings}" if best.settings else ""))
+
+
+if __name__ == "__main__":
+    main()

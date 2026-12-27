@@ -17,43 +17,45 @@ TIMEOUT = 100  # seconds
 SEEDS = range(1, 9)
 
 
-def testbenches():
-    return sorted(path.stem.removesuffix("_TB") for path in (ROOT / "tb").glob("*_TB.sv"))
+WHOLE = ("TOP_LEVEL", "PIPELINE")  # these testbenches need every module
 
 
-def compile_testbench(name, rtl=ROOT / "rtl", build=ROOT / "build"):
-    """Returns (program, errors). rtl can be another folder with changed modules."""
-    build.mkdir(parents=True, exist_ok=True)
-    program = build / f"{name}.vvp"
-    # a module's testbench only needs that module, so an error elsewhere can't fail it
-    module = Path(rtl) / f"{name}.sv"
-    whole = name in ("TOP_LEVEL", "PIPELINE")
-    sources = sorted(Path(rtl).glob("*.sv")) if whole else [module]
-    command = ["iverilog", "-g2012", "-DSIMULATION", "-o", program, "-s", f"{name}_TB"]
-    compiled = subprocess.run([*command, *sources, ROOT / "tb" / f"{name}_TB.sv"], cwd=ROOT, capture_output=True, text=True)
+def testbenches(root=ROOT):
+    return sorted(path.stem.removesuffix("_TB") for path in (root / "tb").glob("*_TB.sv"))
+
+
+def compile_testbench(name, root=ROOT):
+    """Returns (program, errors)."""
+    program = root / "build" / f"{name}.vvp"
+    program.parent.mkdir(parents=True, exist_ok=True)
+    # a module's testbench only gets that module, so an error elsewhere can't fail it
+    sources = sorted((root / "rtl").glob("*.sv")) if name in WHOLE else [root / "rtl" / f"{name}.sv"]
+    command = ["iverilog", "-g2012", "-DSIMULATION", "-o", program, "-s", f"{name}_TB", *sources, root / "tb" / f"{name}_TB.sv"]
+    compiled = subprocess.run([str(part).replace(f"{root}/", "") for part in command], cwd=root, capture_output=True, text=True)
     return program, compiled.stderr if compiled.returncode else ""
 
 
-def simulate(program, arguments=(), timeout=TIMEOUT):
+def simulate(program, arguments=(), root=ROOT, timeout=TIMEOUT):
     """Returns (passed, output)."""
     try:
-        run = subprocess.run(["vvp", "-n", program, *arguments], cwd=ROOT, capture_output=True, text=True, timeout=timeout)
+        run = subprocess.run(["vvp", "-n", program, *arguments], cwd=root, capture_output=True, text=True, timeout=timeout)
     except subprocess.TimeoutExpired:
         return False, f"no result after {timeout} seconds"
     output = "\n".join(line for line in run.stdout.splitlines() if "$finish called" not in line)
     return bool(re.search(r"^PASS: ", output, re.M)) and "FAIL" not in output, output
 
 
-def run(names, rtl=ROOT / "rtl", build=ROOT / "build"):
-    """Runs several testbenches at the same time. Returns a list of (name, passed, output)."""
+def run(names, root=ROOT):
+    """Runs several testbenches at the same time. root can be a changed copy of the project.
+    Returns a list of (name, passed, output)."""
     # the random programs are split over several processes, each with its own seed
     jobs = [(name, (f"+seed={seed}",)) for name in names for seed in (SEEDS if name == "PIPELINE" else (1,))]
     with ThreadPoolExecutor(os.cpu_count()) as pool:
-        compiled = dict(zip(names, pool.map(lambda name: compile_testbench(name, rtl, build), names)))
+        compiled = dict(zip(names, pool.map(lambda name: compile_testbench(name, root), names)))
 
         def job(item):
             program, errors = compiled[item[0]]
-            return (False, "does not compile:\n" + errors) if errors else simulate(program, item[1])
+            return (False, "does not compile:\n" + errors) if errors else simulate(program, item[1], root)
 
         return [(name, *result) for (name, _), result in zip(jobs, pool.map(job, jobs))]
 

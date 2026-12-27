@@ -2,7 +2,8 @@
 // Runs random programs on TOP_LEVEL and on a simple model that finishes one
 // instruction at a time, and compares the data memory afterwards. The programs
 // use few registers, so that almost every instruction depends on the ones just
-// before it.
+// before it. They set these registers first, because a reset does not have to
+// clear the register file.
 module PIPELINE_TB;
 	`include "tb/check.svh"
 
@@ -31,8 +32,15 @@ module PIPELINE_TB;
 		random = $unsigned($random(seed)) % below;
 	endfunction
 
+	logic [4:0] used [0:5]; // the registers of this program
+
 	function automatic logic [4:0] some_register;
-		some_register = random(6);
+		some_register = used[random(6)];
+	endfunction
+
+	// often one of three, so that lw reads what sw has just written
+	function automatic logic [15:0] some_offset;
+		some_offset = 16'(random(2) ? random(3) : random(32)) << 2;
 	endfunction
 
 	function automatic logic [31:0] random_instruction(input int place);
@@ -44,8 +52,8 @@ module PIPELINE_TB;
 			3:          random_instruction = {6'h00, rs, rt, rd, 5'd0, 6'h22};       // sub
 			4, 5:       random_instruction = {6'h00, rs, rt, rd, 5'd0, 6'h2A};       // slt
 			6, 7:       random_instruction = {6'h08, rs, rt, 16'(random(64)) - 16'd32}; // addi
-			8, 9, 10:   random_instruction = {6'h23, rs, rt, 16'(random(32)) << 2}; // lw
-			11, 12:     random_instruction = {6'h2B, rs, rt, 16'(random(32)) << 2}; // sw
+			8, 9, 10:   random_instruction = {6'h23, rs, rt, some_offset()};         // lw
+			11, 12:     random_instruction = {6'h2B, rs, rt, some_offset()};         // sw
 			13, 14:
 			begin
 				offset = random(6); // forward, not past the end of the body
@@ -58,22 +66,27 @@ module PIPELINE_TB;
 	endfunction
 
 	task automatic generate_program;
+		int first, step;
+		used[0] = 0;
+		first = random(31); step = 1 + random(30);
+		for(int i = 1; i < 6; i++) used[i] = 1 + (first + i * step) % 31; // all different, as 31 is prime
 		for(int i = 0; i < 256; i++)
 		begin
 			start[i] = random(2) ? $random(seed) : random(64);
 			code[i]  = random_instruction(i);
 		end
-		// store the registers, so that they can be compared too
-		for(int r = 1; r < 32; r++) code[BODY + r - 1] = {6'h2B, 5'd0, r[4:0], 16'(4 * (200 + r))};
-		code[BODY + 31] = 32'h1000FFFF;
+		for(int i = 1; i < 6; i++) code[i - 1] = {6'h08, 5'd0, used[i], 16'(random(65536))};
+		// store the registers at the end, so that they can be compared too
+		for(int i = 1; i < 6; i++) code[BODY + i - 1] = {6'h2B, 5'd0, used[i], 16'(4 * (200 + i))};
+		code[BODY + 5] = 32'h1000FFFF;
 		// must never run: these would change what was just stored
-		for(int i = BODY + 32; i < 256; i++) code[i] = {6'h2B, 5'd0, 5'd0, 16'(4 * (200 + i % 32))};
+		for(int i = BODY + 6; i < 256; i++) code[i] = {6'h2B, 5'd0, 5'd0, 16'(4 * (200 + i % 6))};
 	endtask
 
 	// one instruction at a time, as in the MIPS manual
 	task automatic run_model;
 		logic [31:0] pc, instruction, a, b, imm, address;
-		for(int r = 0; r < 32; r++) register[r] = 0;
+		register[0] = 0;
 		for(int i = 0; i < 256; i++) data[i] = start[i];
 		pc = 0; finished = 0; steps = 0;
 		while(!finished && steps < MAX_STEPS)
